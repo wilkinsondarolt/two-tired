@@ -1,0 +1,194 @@
+class_name Cat
+extends Node3D
+## Wanders, sits, climbs the counters to push things off, and now and then
+## picks a fight with the other cat.
+
+enum Mood { ROAM, SNEAK, JUMP_UP, PAW, JUMP_DOWN }
+
+const WALK := 1.5
+const RUN := 4.5
+const SNEAK_SPEED := 2.6
+const JUMP_TIME := 0.35
+const PAW_TIME := 3.5
+const COUNTER_TOP := 0.81
+const SHOO_POINTS := 5
+
+var game: Game
+var cname := ""
+var fighting := false
+var mood := Mood.ROAM
+## The station this cat is after or standing on.
+var perch: Station
+
+var _path: Array[Vector3] = []
+var _speed := WALK
+var _pause := 1.0
+var _steps := 0.0
+var _mood_time := 0.0
+var _jump_from := Vector3.ZERO
+var _jump_to := Vector3.ZERO
+var _model: Node3D
+var _legs: Array[MeshInstance3D] = []
+var _tail: Node3D
+
+
+func setup(p_game: Game, p_name: String, fur: Color, belly: Color, cell: Vector2i) -> void:
+	game = p_game
+	cname = p_name
+	position = House.to_world(cell)
+	_model = Node3D.new()
+	add_child(_model)
+	Props.pill(_model, 0.15, 0.56, Vector3(0, 0.27, 0), fur).rotation.x = PI / 2
+	Props.ball(_model, 0.12, Vector3(0, 0.21, 0.05), belly, Vector3(0.9, 0.8, 1.5))
+	Props.ball(_model, 0.17, Vector3(0, 0.42, 0.31), fur)
+	Props.ball(_model, 0.08, Vector3(0, 0.37, 0.44), belly, Vector3(1, 0.7, 0.7))
+	Props.ball(_model, 0.022, Vector3(0, 0.4, 0.495), Color("f2758a"))
+	for x: float in [-0.09, 0.09]:
+		Props.tube(_model, 0.065, 0.14, Vector3(x * 1.1, 0.59, 0.3), fur, 0.005)
+		Props.ball(_model, 0.03, Vector3(x * 0.8, 0.46, 0.455), Color("2c2433"))
+		for z: float in [-0.17, 0.17]:
+			_legs.append(Props.ball(_model, 0.06, Vector3(x, 0.07, z), belly, Vector3(1, 1.3, 1)))
+	_tail = Node3D.new()
+	_tail.position = Vector3(0, 0.34, -0.26)
+	_model.add_child(_tail)
+	Props.pill(_tail, 0.045, 0.45, Vector3(0, 0.18, -0.05), fur).rotation.x = -0.3
+
+
+func go_to(cell: Vector2i, running := false) -> void:
+	_speed = RUN if running else WALK
+	_path.clear()
+	for step in game.nav.get_id_path(House.to_cell(position), cell):
+		_path.append(House.to_world(step))
+	if _path.size() > 1:
+		_path.pop_front()
+
+
+func arrived() -> bool:
+	return _path.is_empty()
+
+
+func _physics_process(delta: float) -> void:
+	visible = not fighting
+	if fighting or not game.running:
+		return
+	_mood_time += delta
+	match mood:
+		Mood.ROAM, Mood.SNEAK:
+			_wander(delta)
+		Mood.JUMP_UP, Mood.JUMP_DOWN:
+			_jump()
+		Mood.PAW:
+			_paw()
+	_animate()
+
+
+func _wander(delta: float) -> void:
+	if _path.is_empty():
+		if mood == Mood.SNEAK:
+			_climb()
+			return
+		_pause -= delta
+		if _pause <= 0.0 and not game.cats.hunting():
+			_pause = randf_range(1.5, 5.0)
+			go_to(game.open_cells.pick_random())
+	else:
+		var step := _path[0] - position
+		if step.length() < 0.08:
+			_path.pop_front()
+		else:
+			position = position.move_toward(_path[0], _speed * delta)
+			_model.rotation.y = lerp_angle(_model.rotation.y, atan2(step.x, step.z), minf(1.0, delta * 10.0))
+			_steps += delta * _speed * 5.0
+
+
+## Heads for a station to push something off it.
+func sneak_to(station: Station) -> void:
+	perch = station
+	_become(Mood.SNEAK)
+	go_to(_below_perch())
+	_speed = SNEAK_SPEED
+
+
+func _below_perch() -> Vector2i:
+	return House.to_cell(perch.position) + perch.edge()
+
+
+func _become(next: Mood) -> void:
+	mood = next
+	_mood_time = 0.0
+
+
+## Someone may have emptied the spot, or be working there, by the time it arrives.
+func _climb() -> void:
+	if perch.user or perch.loose() == Items.NONE:
+		perch = null
+		_become(Mood.ROAM)
+		return
+	perch.cat = self
+	var out := Vector3(perch.edge().x, 0, perch.edge().y)
+	# Beside the item, half turned towards it.
+	var side := Vector3(absf(out.z), 0, absf(out.x))
+	_jump_from = position
+	_jump_to = perch.position + side * 0.34 - out * 0.08 + Vector3(0, COUNTER_TOP, 0)
+	_model.rotation.y = atan2(-out.x, -out.z)
+	_become(Mood.JUMP_UP)
+	game.sfx.play("meow")
+
+
+func _jump() -> void:
+	var t := minf(1.0, _mood_time / JUMP_TIME)
+	position = _jump_from.lerp(_jump_to, t)
+	position.y += sin(t * PI) * 0.35
+	if t < 1.0:
+		return
+	if mood == Mood.JUMP_UP:
+		var out := Vector3(perch.edge().x, 0, perch.edge().y)
+		var look := out - Vector3(absf(out.z), 0, absf(out.x)) * 0.6
+		_model.rotation.y = atan2(look.x, look.z)
+		_become(Mood.PAW)
+		return
+	perch = null
+	_become(Mood.ROAM)
+	var far := game.open_cells.filter(func(cell: Vector2i) -> bool:
+		return House.to_world(cell).distance_to(position) > 4.0)
+	go_to(far.pick_random(), true)
+
+
+func _paw() -> void:
+	perch.push(paw_progress())
+	if _mood_time >= PAW_TIME:
+		perch.knock_off()
+		game.hud.popup(position, "Bad %s!" % cname, Hud.RED)
+		_jump_off()
+
+
+## 0..1 while pushing something towards the edge, or -1.
+func paw_progress() -> float:
+	return minf(1.0, _mood_time / PAW_TIME) if mood == Mood.PAW else -1.0
+
+
+func shoo(p: Parent) -> void:
+	perch.stop_pushing()
+	game.add_score(SHOO_POINTS, p.global_position, "Shoo!")
+	_jump_off()
+
+
+func _jump_off() -> void:
+	perch.cat = null
+	_jump_from = position
+	_jump_to = House.to_world(_below_perch())
+	_model.rotation.y = atan2(perch.edge().x, perch.edge().y)
+	_become(Mood.JUMP_DOWN)
+
+
+func _animate() -> void:
+	for i in _legs.size():
+		var side := 1.0 if i in [0, 3] else -1.0
+		_legs[i].position.y = 0.07 + (maxf(0.0, sin(_steps) * side) * 0.07 if not arrived() else 0.0)
+	if mood == Mood.PAW:
+		# One front paw taps at the item.
+		var tap := absf(sin(game.clock * 6.0))
+		_legs[1].position = Vector3(-0.12, 0.16 + tap * 0.1, 0.24 + tap * 0.14)
+	else:
+		_legs[1].position = Vector3(-0.09, _legs[1].position.y, 0.17)
+	_tail.rotation.z = sin(game.clock * 3.0 + position.x) * 0.35

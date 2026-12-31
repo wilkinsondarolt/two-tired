@@ -1,0 +1,293 @@
+class_name Hud
+extends Control
+## Draws everything flat on top of the house: the to-do list, the clock, both
+## stress bars, and the prompts and bubbles that float over people and things.
+
+## Lowest edge of the to-do cards, plus room for a line of text.
+const BELOW_CARDS := 116.0
+
+const INK := Color("2c2433")
+const PAPER := Color("fff8ea")
+const MUTED := Color("85788f")
+const GREEN := Color("4fae74")
+const AMBER := Color("efa63a")
+const RED := Color("e2504a")
+const PINK := Color("f2758a")
+
+var game: Game
+var icons: Icons
+
+var _popups: Array[Dictionary] = []
+var _boxes := {}
+var _font: Font
+var _bold: FontVariation
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	visible = false
+	icons = Icons.new()
+	add_child(icons)
+	_font = bolder(get_theme_default_font(), 450)
+	_bold = bolder(get_theme_default_font(), 600)
+
+
+func popup(pos: Vector3, text: String, color: Color) -> void:
+	# Stack messages that start at the same spot instead of overprinting them.
+	var lift := 0.0
+	for other in _popups:
+		if other.pos.distance_to(pos) < 1.5 and other.age < 0.7:
+			lift += 26.0
+	_popups.append({"pos": pos, "text": text, "color": color, "age": 0.0, "lift": lift})
+
+
+func _process(delta: float) -> void:
+	for entry in _popups:
+		entry.age += delta
+	_popups = _popups.filter(func(entry: Dictionary) -> bool: return entry.age < 1.6)
+	queue_redraw()
+
+
+func _draw() -> void:
+	_draw_machines()
+	_draw_cats()
+	_draw_baby()
+	for p in game.parents:
+		_draw_parent(p)
+	_draw_popups()
+	_draw_chores()
+	_draw_score()
+	_draw_clock()
+	for p in game.parents:
+		_draw_card(p)
+	if game.solo:
+		_text(Vector2(size.x * 0.5, size.y - 16), "%s: switch parent" % ("Y" if Controls.pad_in_use else "Tab"), 16, Color(1, 1, 1, 0.75), true)
+
+
+func _at(pos: Vector3, height: float) -> Vector2:
+	return game.camera.unproject_position(pos + Vector3(0, height, 0))
+
+
+func _draw_machines() -> void:
+	for s in game.stations:
+		if s.cat:
+			continue
+		if s.progress() >= 0.0:
+			_bar(_at(s.global_position, 1.5), 46, s.progress(), GREEN)
+		elif s.danger() >= 0.0:
+			var spot := _at(s.global_position, 1.6)
+			_bar(spot, 46, 1.0 - s.danger(), AMBER if s.danger() < 0.5 else RED)
+			_tag(spot - Vector2(0, 20), "Ready", GREEN if s.danger() < 0.5 else RED)
+		elif s.kind == "washer" and s.item == Items.CLEAN_LAUNDRY:
+			_tag(_at(s.global_position, 1.5), "Done", GREEN)
+		elif s.kind == "hamper" and s.stock > 0 or s.kind == "bowl" and game.chores.active("cats"):
+			_tag(_at(s.global_position, 1.1), "!", AMBER)
+
+
+func _draw_cats() -> void:
+	for s in game.stations:
+		if s.cat and s.cat.paw_progress() >= 0.0:
+			var left := 1.0 - s.cat.paw_progress()
+			var spot := _at(s.global_position, 2.35)
+			spot.y = maxf(spot.y, BELOW_CARDS - 12.0)
+			_tag(spot, "%s!" % s.cat.cname, AMBER if left > 0.5 else RED)
+			_bar(spot + Vector2(0, 19), 46, left, AMBER if left > 0.5 else RED)
+	for thing in game.dropped:
+		if thing.landed:
+			_tag(_at(thing.global_position, 0.75), "!", AMBER)
+
+
+func _draw_baby() -> void:
+	var needs := game.chores.list.filter(func(chore: Chores.Chore) -> bool: return Chores.TYPES[chore.type].baby)
+	if needs.is_empty():
+		return
+	var pos := game.baby.global_position
+	var spot := _at(pos, 1.0 if game.baby.place is Station else 2.3)
+	spot.y = maxf(spot.y, BELOW_CARDS + 24.0)
+	if game.baby.crying:
+		spot += Vector2(sin(game.clock * 30.0) * 2.0, 0)
+	var width := needs.size() * 40.0 + 8.0
+	var rect := Rect2(spot - Vector2(width * 0.5, 44), Vector2(width, 44))
+	draw_colored_polygon([spot + Vector2(-7, -2), spot + Vector2(7, -2), spot + Vector2(0, 8)], RED if game.baby.crying else PAPER)
+	_panel(rect, PAPER, 12, RED if game.baby.crying else PAPER, 3)
+	for i in needs.size():
+		draw_texture_rect(icons.of(game.chores.info(needs[i].type).icon), Rect2(rect.position + Vector2(6 + i * 40, 4), Vector2(36, 36)), false)
+
+
+func _draw_parent(p: Parent) -> void:
+	var mine := not game.solo or game.active == p.index
+	var pos := p.global_position
+	if game.solo and mine:
+		var top := _at(pos, 2.0)
+		draw_colored_polygon([top + Vector2(-9, -8), top + Vector2(9, -8), top + Vector2(0, 4)], p.color)
+	match p.state:
+		Parent.State.WORKING:
+			_bar(_at(pos, 1.95), 60, 1.0 - p.work_left / p.work_total, p.color)
+		Parent.State.BURNED_OUT:
+			_tag(_at(pos, 0.9), "Burned out", RED)
+		Parent.State.RESTING:
+			if p.care_progress() >= 0.0:
+				_bar(_at(pos, 1.95), 60, p.care_progress(), p.color)
+			else:
+				for i in 3:
+					var t := fmod(game.clock * 0.6 + i * 0.33, 1.0)
+					_text(_at(pos, 1.3) + Vector2(14 + t * 18, -t * 34), "z", 16 + i * 4, Color(1, 1, 1, 1.0 - t), true)
+		Parent.State.FREE:
+			if p.target and p.target_offer and mine:
+				_draw_prompt(p)
+
+
+func _draw_prompt(p: Parent) -> void:
+	var offer := p.target_offer
+	var spot := _at(p.target.global_position, 1.55)
+	spot.y += 34.0 * p.index if game.partner(p) and p.target == game.partner(p).target else 0.0
+	if p.target is Station and p.target.cat or p.target == game.baby.place and game.chores.baby_needs_something():
+		spot = _at(p.target.global_position, 0.2)
+	var text := offer.text
+	var width := _width(text, 16) + 22.0
+	var rect := Rect2(spot - Vector2(width * 0.5, 14), Vector2(width, 28))
+	_panel(rect, p.color if offer.ok else Color("4b4257"), 14, PAPER if offer.ok else Color("85788f"), 2)
+	_text(spot + Vector2(0, 6), text, 16, Color.WHITE if offer.ok else Color("d9d0e0"), true)
+
+
+func _draw_popups() -> void:
+	for entry in _popups:
+		var t: float = entry.age / 1.6
+		var spot := _at(entry.pos, 2.0) - Vector2(0, 30.0 * t + entry.lift)
+		spot.y = maxf(spot.y, BELOW_CARDS)
+		var color: Color = entry.color
+		color.a = 1.0 - smoothstep(0.7, 1.0, t)
+		draw_string_outline(_bold, spot - Vector2(_width(entry.text, 22, _bold) * 0.5, 0), entry.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 8, Color(PAPER, color.a))
+		_text(spot, entry.text, 22, color, true, _bold)
+
+
+func _draw_chores() -> void:
+	var card := Vector2(188, 78)
+	var gap := 8.0
+	var total := game.chores.list.size() * (card.x + gap) - gap
+	# Keep clear of the score and the clock when all five cards are up.
+	var fit := minf(1.0, (size.x - 300.0) / maxf(total, 1.0))
+	draw_set_transform(Vector2((size.x - total * fit) * 0.5, 12), 0.0, Vector2(fit, fit))
+	for i in game.chores.list.size():
+		var chore := game.chores.list[i]
+		var info := game.chores.info(chore.type)
+		var left := clampf(chore.left / chore.total, 0.0, 1.0)
+		var tone := GREEN if left > 0.6 else (AMBER if left > 0.35 else RED)
+		var rect := Rect2(Vector2(i * (card.x + gap), 0), card)
+		if chore.late:
+			rect.position.x += sin(game.clock * 26.0) * 1.5
+		_panel(rect, PAPER, 10, RED if chore.late else PAPER, 3)
+		draw_texture_rect(icons.of(info.icon), Rect2(rect.position + Vector2(5, 8), Vector2(46, 46)), false)
+		_text(rect.position + Vector2(54, 25), info.title, 17, INK, false, _bold)
+		draw_multiline_string(_font, rect.position + Vector2(54, 42), info.steps, HORIZONTAL_ALIGNMENT_LEFT, card.x - 60, 12, 2, MUTED)
+		var track := Rect2(rect.position + Vector2(10, card.y - 13), Vector2(card.x - 20, 6))
+		if chore.late:
+			_panel(track, RED, 3)
+		else:
+			_panel(track, Color("e8dcc8"), 3)
+			_panel(Rect2(track.position, Vector2(maxf(6.0, track.size.x * left), 6)), tone, 3)
+	draw_set_transform(Vector2.ZERO)
+
+
+func _draw_score() -> void:
+	_panel(Rect2(14, 12, 118, 62), INK, 12)
+	_text(Vector2(28, 44), str(game.score), 30, PAPER, false, _bold)
+	var next := game.star_goals().filter(func(goal: int) -> bool: return game.score < goal)
+	var got := Game.STARS.size() - next.size()
+	for i in 3:
+		star(self, Vector2(36 + i * 20, 60), 8, Color("f7cf5e") if i < got else Color("574b63"))
+	if not next.is_empty():
+		_text(Vector2(92, 65), "/ %d" % next[0], 13, Color("b5a9c0"))
+
+
+func _draw_clock() -> void:
+	var minutes := int(22 * 60 + game.night() * 8 * 60)
+	var hour := (minutes / 60) % 24
+	var label := "%d:%02d %s" % [12 if hour % 12 == 0 else hour % 12, minutes % 60 / 10 * 10, "PM" if hour >= 12 else "AM"]
+	var rect := Rect2(size.x - 132, 12, 118, 62)
+	_panel(rect, INK, 12)
+	_text(rect.position + Vector2(59, 31), label, 21, PAPER, true, _bold)
+	var track := Rect2(rect.position + Vector2(12, 42), Vector2(94, 8))
+	_panel(track, Color("574b63"), 4)
+	_panel(Rect2(track.position, Vector2(maxf(8.0, track.size.x * game.night()), 8)), Color("f7cf5e"), 4)
+
+
+func _draw_card(p: Parent) -> void:
+	var wide := 262.0
+	var rect := Rect2(14 if p.index == 0 else size.x - wide - 14, size.y - 72, wide, 58)
+	var lit := not game.solo or game.active == p.index
+	_panel(rect, INK, 14, p.color if lit else Color("574b63"), 3)
+	draw_circle(rect.position + Vector2(31, 29), 20, p.color)
+	if p.held != Items.NONE:
+		draw_texture_rect(icons.of(p.held), Rect2(rect.position + Vector2(13, 11), Vector2(36, 36)), false)
+	else:
+		_text(rect.position + Vector2(31, 37), p.pname[0], 22, Color.WHITE, true, _bold)
+	_text(rect.position + Vector2(60, 24), p.pname, 17, PAPER, false, _bold)
+	var mood := "Fine, really"
+	if p.state == Parent.State.BURNED_OUT:
+		mood = "Burned out"
+	elif p.state == Parent.State.RESTING:
+		mood = {"feed": "Breastfeeding", "cuddle": "Rocking"}.get(p.care, "Resting")
+	elif p.stress > Parent.FRAZZLED:
+		mood = "Needs a rest!"
+	elif p.stress > 45.0:
+		mood = "Getting stressed"
+	_text(rect.position + Vector2(wide - 14 - _width(mood, 14), 23), mood, 14, RED.lightened(0.25) if p.stress > Parent.FRAZZLED else Color("b5a9c0"))
+	var track := Rect2(rect.position + Vector2(60, 34), Vector2(wide - 74, 12))
+	_panel(track, Color("574b63"), 6)
+	var tone := GREEN if p.stress < 45.0 else (AMBER if p.stress < Parent.FRAZZLED else RED)
+	if p.stress > Parent.FRAZZLED and fmod(game.clock, 0.5) < 0.25:
+		tone = tone.lightened(0.35)
+	_panel(Rect2(track.position, Vector2(maxf(12.0, track.size.x * p.stress / 100.0), 12)), tone, 6)
+
+
+func _bar(spot: Vector2, width: float, value: float, color: Color) -> void:
+	var rect := Rect2(spot - Vector2(width * 0.5, 6), Vector2(width, 12))
+	_panel(rect, INK, 6)
+	var inner := rect.grow(-3)
+	_panel(Rect2(inner.position, Vector2(maxf(6.0, inner.size.x * clampf(value, 0, 1)), inner.size.y)), color, 3)
+
+
+func _tag(spot: Vector2, text: String, color: Color) -> void:
+	var width := _width(text, 15, _bold) + 18.0
+	_panel(Rect2(spot - Vector2(width * 0.5, 12), Vector2(width, 24)), color, 12)
+	_text(spot + Vector2(0, 5), text, 15, Color.WHITE, true, _bold)
+
+
+func _panel(rect: Rect2, color: Color, radius: int, border := Color.TRANSPARENT, border_width := 0) -> void:
+	var key := [color, radius, border, border_width]
+	if not _boxes.has(key):
+		var style := StyleBoxFlat.new()
+		style.bg_color = color
+		style.set_corner_radius_all(radius)
+		style.set_border_width_all(border_width)
+		style.border_color = border
+		_boxes[key] = style
+	draw_style_box(_boxes[key], rect)
+
+
+func _width(text: String, font_size: int, font: Font = null) -> float:
+	return (font if font else _font).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+
+
+func _text(spot: Vector2, text: String, font_size: int, color: Color, centered := false, font: Font = null) -> void:
+	var use := font if font else _font
+	if centered:
+		spot.x -= _width(text, font_size, use) * 0.5
+	draw_string(use, spot, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+
+static func bolder(font: Font, weight: int) -> FontVariation:
+	var heavy := FontVariation.new()
+	heavy.base_font = font
+	heavy.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
+	return heavy
+
+
+static func star(canvas: CanvasItem, center: Vector2, radius: float, color: Color) -> void:
+	var points := PackedVector2Array()
+	for i in 10:
+		var reach := radius if i % 2 == 0 else radius * 0.48
+		points.append(center + Vector2.UP.rotated(i * TAU / 10.0) * reach)
+	canvas.draw_colored_polygon(points, color)

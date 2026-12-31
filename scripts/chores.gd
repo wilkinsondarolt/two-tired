@@ -1,0 +1,125 @@
+class_name Chores
+extends Node
+## The to-do list at the top of the screen: spawns chores, ages them, pays out.
+
+class Chore:
+	var type: String
+	var left: float
+	var total: float
+	var late := false
+
+const TYPES := {
+	"feed": {"title": "Feed the baby", "steps": "Bottle > Formula > Warmer > Baby", "icon": Items.WARM_BOTTLE, "time": 50.0, "points": 30, "baby": true},
+	"diaper": {"title": "Change diaper", "steps": "Baby to table > Diaper > Bin", "icon": Items.DIAPER, "time": 42.0, "points": 25, "baby": true},
+	"cuddle": {"title": "Rock to sleep", "steps": "Baby to the rocking chair", "icon": Items.BABY, "time": 38.0, "points": 20, "baby": true},
+	"laundry": {"title": "Do the laundry", "steps": "Basket > Washer > Wardrobe", "icon": Items.CLEAN_LAUNDRY, "time": 60.0, "points": 30, "baby": false},
+	"cats": {"title": "Feed the cats", "steps": "Cat food > Bowl", "icon": Items.CAT_FOOD, "time": 40.0, "points": 10, "baby": false},
+}
+## Replaces "feed" when the family breastfeeds.
+const NURSING := {"title": "Breastfeed", "steps": "Mom takes the baby to any seat", "icon": Items.MILK, "time": 42.0, "points": 30, "baby": true}
+## The night opens with a fixed order, so every chore is met once.
+const OPENING: Array = [[1.5, "feed"], [13.0, "cats"], [22.0, "laundry"], [38.0, "diaper"], [52.0, "cuddle"]]
+const LATE_PENALTY := 10
+
+var game: Game
+var list: Array[Chore] = []
+var done := 0
+
+var _time := 0.0
+var _opened := 0
+var _next := 14.0
+var _last := ""
+
+
+func info(type: String) -> Dictionary:
+	if type == "feed" and game.night_setup.breastfeeds():
+		return NURSING
+	return TYPES[type]
+
+
+func _physics_process(delta: float) -> void:
+	if not game.running:
+		return
+	_time += delta
+	if _opened < OPENING.size():
+		if _time >= OPENING[_opened][0]:
+			add(OPENING[_opened][1])
+			_opened += 1
+	else:
+		_next -= delta
+		if _next <= 0.0:
+			_next = lerpf(12.0, 8.5, game.night()) * game.ease_off()
+			_add_random()
+	for chore in list:
+		chore.left -= delta
+		if chore.left <= 0.0 and not chore.late:
+			chore.late = true
+			game.add_score(-LATE_PENALTY, game.baby.global_position if TYPES[chore.type].baby else Vector3(0, 0, 0), "Too late!")
+			game.sfx.play("late")
+
+
+func _add_random() -> void:
+	var options := TYPES.keys().filter(func(type: String) -> bool: return type != _last and not active(type))
+	if not options.is_empty():
+		add(options.pick_random())
+
+
+func add(type: String) -> void:
+	if active(type):
+		return
+	var chore := Chore.new()
+	chore.type = type
+	chore.total = info(type).time * game.ease_off()
+	chore.left = chore.total
+	list.append(chore)
+	_last = type
+	game.sfx.play("new")
+	if type == "laundry":
+		game.station("hamper").add_laundry()
+	elif type == "cats":
+		game.station("bowl").show_food(false)
+
+
+func find(type: String) -> Chore:
+	for chore in list:
+		if chore.type == type:
+			return chore
+	return null
+
+
+func active(type: String) -> bool:
+	return find(type) != null
+
+
+func is_late(type: String) -> bool:
+	var chore := find(type)
+	return chore != null and chore.late
+
+
+func late_count() -> int:
+	return list.filter(func(chore: Chore) -> bool: return chore.late).size()
+
+
+func baby_needs_something() -> bool:
+	return list.any(func(chore: Chore) -> bool: return TYPES[chore.type].baby)
+
+
+func baby_is_upset() -> bool:
+	return list.any(func(chore: Chore) -> bool:
+		return TYPES[chore.type].baby and chore.left < chore.total * 0.35)
+
+
+func complete(type: String, p: Parent) -> void:
+	var chore := find(type)
+	if not chore:
+		return
+	list.erase(chore)
+	done += 1
+	p.stats.chores += 1
+	if type == "cats":
+		game.station("bowl").show_food(true)
+	if chore.late:
+		game.add_score(5, p.global_position, "Finally")
+		return
+	var tip := roundi(info(type).points * 0.5 * chore.left / chore.total)
+	game.add_score(info(type).points + tip, p.global_position, "Nice!")

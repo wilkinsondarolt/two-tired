@@ -1,0 +1,329 @@
+class_name Game
+extends Node3D
+## One night with the baby. Owns the level and the rules the pieces share.
+
+signal finished(result: Dictionary)
+
+const NIGHT := 240.0
+const STARS: Array[int] = [200, 375, 550]
+## One person doing two jobs gets a slower list and lower goals.
+const SOLO_EASE := 1.35
+## A solo parent gets a smaller break, the goals of a couple, and more stress.
+const LONE_EASE := 1.2
+const LONE_STRESS := 1.25
+const PLAYER_COLORS: Array[Color] = [Color("f0705a"), Color("35a79c")]
+const HAIR_COLORS: Array[Color] = [Color("6b3f2a"), Color("2f2a3d")]
+## A solo parent has nobody to take over, so a second burnout ends the night.
+const LONE_BURNOUTS := 2
+const HUG_WAIT := 30.0
+const BURNOUT_PENALTY := 40
+const MAX_STRESS_RATE := 2.4
+
+var night_setup: NightSetup
+## One player switching between two parents.
+var solo := false
+var active := 0
+var running := false
+var clock := 0.0
+var elapsed := 0.0
+var score := 0
+var hug_wait := 0.0
+
+var world: Node3D
+var sfx: Sfx
+var hud: Hud
+var chores: Chores
+var cats: Cats
+var baby: Baby
+var nav: AStarGrid2D
+var camera: Camera3D
+var parents: Array[Parent] = []
+var stations: Array[Station] = []
+var messes: Array[Mess] = []
+## Things the cats knocked down, falling or on the floor.
+var dropped: Array[Dropped] = []
+var open_cells: Array[Vector2i] = []
+
+var _windows: Array[MeshInstance3D] = []
+var _sun: DirectionalLight3D
+var _env: Environment
+var _lamps: Array[OmniLight3D] = []
+
+
+func setup(p_night: NightSetup, p_sfx: Sfx) -> void:
+	night_setup = p_night
+	solo = p_night.switches()
+	sfx = p_sfx
+
+
+func _ready() -> void:
+	world = Node3D.new()
+	add_child(world)
+	nav = House.build_nav()
+	open_cells = House.floor_cells()
+	_windows = House.build_shell(world)
+	_build_light()
+	_build_stations()
+	chores = Chores.new()
+	chores.game = self
+	add_child(chores)
+	for role: String in night_setup.parents():
+		_add_parent(role)
+	baby = Baby.new()
+	world.add_child(baby)
+	baby.setup(self, station("crib"))
+	cats = Cats.new()
+	add_child(cats)
+	cats.setup(self)
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	hud = Hud.new()
+	hud.game = self
+	layer.add_child(hud)
+	_set_daylight(0.0)
+
+
+func start() -> void:
+	running = true
+	hud.visible = true
+
+
+func _add_parent(role: String) -> void:
+	var i := parents.size()
+	var p := Parent.new()
+	world.add_child(p)
+	p.setup(self, i, role, ["Sam", "Alex"][i], PLAYER_COLORS[i], HAIR_COLORS[i], House.PARENT_STARTS[i])
+	parents.append(p)
+
+
+func _build_stations() -> void:
+	for y in House.height():
+		for x in House.width():
+			var cell := Vector2i(x, y)
+			var letter := House.at(cell)
+			if not House.KINDS.has(letter):
+				continue
+			var cells: Array[Vector2i] = [cell]
+			if letter == "Z":
+				if House.at(cell + Vector2i.UP) == "Z":
+					continue
+				cells.append(cell + Vector2i.DOWN)
+			var s := Station.new()
+			world.add_child(s)
+			s.setup(self, House.KINDS[letter], cells)
+			stations.append(s)
+
+
+func _build_light() -> void:
+	camera = Camera3D.new()
+	camera.fov = 34.6
+	add_child(camera)
+	camera.look_at_from_position(Vector3(0, 15.6, 11.2), Vector3(0, 0, -0.1))
+	camera.make_current()
+	_env = Environment.new()
+	_env.background_mode = Environment.BG_COLOR
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	_env.ssao_enabled = true
+	_env.ssao_intensity = 1.6
+	var holder := WorldEnvironment.new()
+	holder.environment = _env
+	add_child(holder)
+	_sun = DirectionalLight3D.new()
+	_sun.rotation_degrees = Vector3(-58, -32, 0)
+	_sun.shadow_enabled = true
+	_sun.directional_shadow_max_distance = 40.0
+	add_child(_sun)
+	for spot: Vector3 in [Vector3(-5.5, 2.2, -3), Vector3(3.5, 2.4, -2.6), Vector3(-6.5, 2.0, 2.6), Vector3(0.5, 2.2, 2.6), Vector3(6.5, 2.2, 2.6)]:
+		var lamp := OmniLight3D.new()
+		lamp.position = spot
+		lamp.omni_range = 5.5
+		lamp.light_color = Color("ffc27a")
+		add_child(lamp)
+		_lamps.append(lamp)
+
+
+## 0 is ten at night, 1 is six in the morning.
+func _set_daylight(t: float) -> void:
+	var dawn := smoothstep(0.62, 1.0, t)
+	var sky := Color("1d1f45").lerp(Color("e88f7a"), smoothstep(0.6, 0.85, t)).lerp(Color("bfe3f5"), smoothstep(0.85, 1.0, t))
+	_env.background_color = Color("17152b").lerp(Color("6d7fa8"), dawn)
+	_env.ambient_light_color = Color("8d8fd6").lerp(Color("fff0dc"), dawn)
+	_env.ambient_light_energy = lerpf(0.5, 0.62, dawn)
+	_sun.light_color = Color("9db4ff").lerp(Color("ffd9a8"), dawn)
+	_sun.light_energy = lerpf(0.4, 1.0, dawn)
+	for lamp in _lamps:
+		lamp.light_energy = lerpf(1.5, 0.1, dawn)
+	for pane in _windows:
+		pane.material_override.albedo_color = sky
+		pane.material_override.emission = sky
+		pane.material_override.emission_energy_multiplier = lerpf(0.5, 1.1, dawn)
+
+
+func _physics_process(delta: float) -> void:
+	clock += delta
+	if not running:
+		return
+	elapsed += delta
+	hug_wait = maxf(0.0, hug_wait - delta)
+	_set_daylight(night())
+	sfx.crying(baby.crying)
+	sfx.fighting(cats.fight != null)
+	if elapsed >= NIGHT:
+		_finish(false)
+
+
+func ease_off() -> float:
+	if night_setup.is_lone():
+		return LONE_EASE
+	return SOLO_EASE if solo else 1.0
+
+
+## The other parent, or null for a solo parent.
+func partner(p: Parent) -> Parent:
+	return parents[1 - p.index] if parents.size() > 1 else null
+
+
+func star_goals() -> Array[int]:
+	if not solo:
+		return STARS
+	var goals: Array[int] = []
+	for goal in STARS:
+		goals.append(roundi(goal / SOLO_EASE / 5.0) * 5)
+	return goals
+
+
+func night() -> float:
+	return clampf(elapsed / NIGHT, 0.0, 1.0)
+
+
+func station(kind: String) -> Station:
+	for s in stations:
+		if s.kind == kind:
+			return s
+	return null
+
+
+func targets(p: Parent) -> Array[Node3D]:
+	var found: Array[Node3D] = []
+	found.append_array(stations)
+	found.append_array(messes)
+	found.append_array(dropped)
+	if cats.fight:
+		found.append(cats.fight)
+	if partner(p):
+		found.append(partner(p))
+	return found
+
+
+## The bed is two cells long, so reach it from anywhere along its side.
+func nearest_point(thing: Node3D, from: Vector3) -> Vector3:
+	var spot := thing.global_position
+	if thing is Station and thing.kind == "bed":
+		spot.z = clampf(from.z, spot.z - 0.5, spot.z + 0.5)
+	spot.y = from.y
+	return spot
+
+
+func noisy() -> bool:
+	return baby.crying or cats.fight != null
+
+
+func stress_rate(p: Parent) -> float:
+	var rate := 0.95 + chores.late_count() * 0.3
+	if baby.crying:
+		rate += 1.0
+	if cats.fight:
+		rate += 0.9
+	if p.held == Items.DIRTY_DIAPER:
+		rate += 0.6
+	rate = minf(rate, MAX_STRESS_RATE)
+	return rate * LONE_STRESS if night_setup.is_lone() else rate
+
+
+func in_mess(pos: Vector3) -> bool:
+	return messes.any(func(mess: Mess) -> bool: return mess.position.distance_to(pos) < 0.55)
+
+
+func break_something(pos: Vector3) -> void:
+	sfx.play("crash")
+	Controls.rumble(self, null, 0.4, 0.25)
+	hud.popup(pos, "Crash!", Hud.RED)
+	chores.add("cuddle")
+	if messes.size() >= Cats.MAX_MESSES:
+		return
+	var free := open_cells.filter(func(cell: Vector2i) -> bool:
+		var at := House.to_world(cell)
+		return at.distance_to(pos) > 0.7 and at.distance_to(pos) < 2.3 and not in_mess(at))
+	if free.is_empty():
+		return
+	add_mess(House.to_world(free.pick_random()))
+
+
+func add_mess(pos: Vector3, of := Items.NONE) -> void:
+	var mess := Mess.new()
+	mess.game = self
+	mess.of = of
+	mess.position = pos
+	world.add_child(mess)
+	messes.append(mess)
+
+
+## Lands next to the station, on a clear cell if there is one.
+func drop(item: int, from: Vector3, station_below: Station) -> void:
+	var front := House.to_cell(station_below.position) + station_below.edge()
+	var across := Vector2i(station_below.edge().y, station_below.edge().x)
+	var landing := front
+	for cell: Vector2i in [front, front + across, front - across]:
+		if House.is_floor(cell) and not _littered(House.to_world(cell)):
+			landing = cell
+			break
+	var thing := Dropped.new()
+	world.add_child(thing)
+	thing.setup(self, item, from, House.to_world(landing))
+	dropped.append(thing)
+
+
+func _littered(pos: Vector3) -> bool:
+	return in_mess(pos) or dropped.any(func(thing: Dropped) -> bool: return thing.lands_at(pos))
+
+
+func hug(a: Parent, b: Parent) -> void:
+	hug_wait = HUG_WAIT
+	for p: Parent in [a, b]:
+		p.stress = maxf(0.0, p.stress - Parent.HUG_RELIEF)
+	var between := b.global_position - a.global_position
+	a.face(between.normalized())
+	b.face(-between.normalized())
+	sfx.play("hug")
+	hud.popup((a.global_position + b.global_position) * 0.5, "We've got this", Hud.PINK)
+
+
+func parent_burned_out(p: Parent) -> void:
+	sfx.play("burnout")
+	Controls.rumble(self, p, 0.8, 0.6)
+	add_score(-BURNOUT_PENALTY, p.global_position, "Burned out!")
+	var over := parents.all(func(each: Parent) -> bool: return each.state == Parent.State.BURNED_OUT)
+	if night_setup.is_lone():
+		over = p.stats.burnouts >= LONE_BURNOUTS
+	if over:
+		_finish(true)
+	elif solo and parents[active] == p:
+		active = 1 - active
+
+
+func add_score(points: int, pos: Vector3, text: String) -> void:
+	score = maxi(0, score + points)
+	hud.popup(pos, "%s %+d" % [text, points], Hud.GREEN if points > 0 else Hud.RED)
+	if points > 0:
+		sfx.play("done")
+
+
+func _finish(collapsed: bool) -> void:
+	running = false
+	sfx.crying(false)
+	sfx.fighting(false)
+	var stars := 0
+	if not collapsed:
+		stars = star_goals().filter(func(goal: int) -> bool: return score >= goal).size()
+	finished.emit({"score": score, "stars": stars, "collapsed": collapsed, "elapsed": elapsed})

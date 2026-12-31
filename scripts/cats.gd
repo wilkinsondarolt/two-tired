@@ -1,0 +1,110 @@
+class_name Cats
+extends Node
+## Decides when the cats fight, and when one climbs up to push things off.
+
+const FIRST_FIGHT := 32.0
+const GAP := Vector2(26.0, 40.0)
+const BREAKS_AFTER := 9.0
+const MAX_MESSES := 4
+const FIRST_PROWL := 20.0
+const PROWL_GAP := Vector2(13.0, 22.0)
+## A cat with nothing to push looks again after this long.
+const PROWL_RETRY := 4.0
+## Enough loose things on the floor for the cats to leave the rest alone.
+const MAX_DROPPED := 2
+
+var game: Game
+var fight: Fight
+var fights := 0
+
+var _list: Array[Cat] = []
+var _next := FIRST_FIGHT
+var _meeting := false
+var _next_prowl := FIRST_PROWL
+
+
+func setup(p_game: Game) -> void:
+	game = p_game
+	_add("Mango", Color("f0954a"), Color("fff0d9"), House.CAT_STARTS[0])
+	_add("Pixel", Color("5a5468"), Color("e8e4ee"), House.CAT_STARTS[1])
+
+
+func _add(cname: String, fur: Color, belly: Color, cell: Vector2i) -> void:
+	var cat := Cat.new()
+	game.world.add_child(cat)
+	cat.setup(game, cname, fur, belly, cell)
+	_list.append(cat)
+
+
+func hunting() -> bool:
+	return _meeting
+
+
+func _physics_process(delta: float) -> void:
+	if not game.running or fight:
+		return
+	if _meeting:
+		if _list[0].arrived() and _list[1].arrived():
+			_start_fight()
+		return
+	# Hungry cats are grumpy cats.
+	_next -= delta * (2.0 if game.chores.is_late("cats") else 1.0)
+	_prowl(delta)
+	if _next <= 0.0 and not _prowling():
+		_meeting = true
+		var cell: Vector2i = game.open_cells.pick_random()
+		for cat in _list:
+			cat.go_to(cell, true)
+
+
+func _prowling() -> bool:
+	return _list.any(func(cat: Cat) -> bool: return cat.mood != Cat.Mood.ROAM)
+
+
+func _prowl(delta: float) -> void:
+	if _prowling():
+		return
+	_next_prowl -= delta
+	if _next_prowl > 0.0 or _next <= 0.0:
+		return
+	var spots := game.stations.filter(_tempting)
+	if spots.is_empty():
+		_next_prowl = PROWL_RETRY
+		return
+	_next_prowl = randf_range(PROWL_GAP.x, PROWL_GAP.y) * game.ease_off()
+	_list.pick_random().sneak_to(spots.pick_random())
+
+
+func _tempting(s: Station) -> bool:
+	var item := s.loose()
+	if item == Items.NONE or s.user:
+		return false
+	if item in Dropped.SPILLS:
+		return game.messes.size() < MAX_MESSES
+	return game.dropped.size() < MAX_DROPPED
+
+
+func _start_fight() -> void:
+	_meeting = false
+	fights += 1
+	for cat in _list:
+		cat.fighting = true
+	fight = Fight.new()
+	fight.game = game
+	fight.position = _list[0].position
+	game.world.add_child(fight)
+	game.sfx.play("hiss")
+	game.hud.popup(fight.position, "Cat fight!", Hud.RED)
+
+
+func break_up(p: Parent) -> void:
+	fight.queue_free()
+	fight = null
+	_next = randf_range(GAP.x, GAP.y)
+	p.stats.fights += 1
+	game.add_score(10, p.global_position, "Peace!")
+	for cat in _list:
+		cat.fighting = false
+		var far: Array = game.open_cells.filter(func(cell: Vector2i) -> bool:
+			return House.to_world(cell).distance_to(cat.position) > 5.0)
+		cat.go_to(far.pick_random(), true)
