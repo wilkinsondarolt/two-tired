@@ -22,6 +22,9 @@ var breastfeeding := false
 ## What was typed on the title; a blank one means the usual name.
 var parent_names: Array[String] = PARENT_NAMES.duplicate()
 var cat_names: Array[String] = CAT_NAMES.duplicate()
+## The parts of each look somebody changed; see Looks.
+var parent_looks: Array[Dictionary] = [{}, {}]
+var cat_looks: Array[Dictionary] = [{}, {}]
 
 
 func parent_name(i: int) -> String:
@@ -34,21 +37,34 @@ func cat_name(i: int) -> String:
 	return typed if typed else CAT_NAMES[i]
 
 
-func save_names() -> void:
+func parent_look(i: int) -> Dictionary:
+	var role: String = parents()[mini(i, parents().size() - 1)]
+	return Looks.usual_parent(i, role).merged(parent_looks[i], true)
+
+
+func cat_look(i: int) -> Dictionary:
+	return Looks.usual_cat(i).merged(cat_looks[i], true)
+
+
+func save_family() -> void:
 	var file := ConfigFile.new()
 	for i in 2:
 		file.set_value("parents", str(i), parent_name(i))
 		file.set_value("cats", str(i), cat_name(i))
+		file.set_value("parent_looks", str(i), parent_looks[i])
+		file.set_value("cat_looks", str(i), cat_looks[i])
 	file.save(SAVE)
 
 
-func load_names() -> void:
+func load_family() -> void:
 	var file := ConfigFile.new()
 	if file.load(SAVE) != OK:
 		return
 	for i in 2:
 		parent_names[i] = str(file.get_value("parents", str(i), PARENT_NAMES[i])).left(NAME_LENGTH)
 		cat_names[i] = str(file.get_value("cats", str(i), CAT_NAMES[i])).left(NAME_LENGTH)
+		parent_looks[i] = Looks.cleaned(file.get_value("parent_looks", str(i), {}), false)
+		cat_looks[i] = Looks.cleaned(file.get_value("cat_looks", str(i), {}), true)
 
 
 func parents() -> Array:
@@ -60,7 +76,11 @@ func is_lone() -> bool:
 
 
 func can_breastfeed() -> bool:
-	return parents().has("mom")
+	return range(parents().size()).any(nurses)
+
+
+func nurses(i: int) -> bool:
+	return parent_look(i).nurses == 1
 
 
 func switches() -> bool:

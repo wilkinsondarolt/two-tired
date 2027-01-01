@@ -18,7 +18,8 @@ const NAMES := {
 	LITTER: "Used litter",
 }
 
-const SKIN := Color("f2c3a0")
+## Set for each night from how the parents look.
+static var baby_skin := Looks.SKINS[1]
 
 
 static func build(item: int) -> Node3D:
@@ -26,7 +27,7 @@ static func build(item: int) -> Node3D:
 	match item:
 		BABY:
 			Props.pill(root, 0.17, 0.52, Vector3(0.08, 0.17, 0), Color("ffe38a")).rotation.z = PI / 2
-			Props.ball(root, 0.17, Vector3(-0.25, 0.2, 0), SKIN)
+			Props.ball(root, 0.17, Vector3(-0.25, 0.2, 0), baby_skin)
 			for z: float in [-0.05, 0.05]:
 				Props.ball(root, 0.03, Vector3(-0.27, 0.36, z), Color("2c2433")).name = "Eye%d" % int(z > 0)
 			Props.ball(root, 0.06, Vector3(-0.4, 0.22, 0), Color("a86b3c"))

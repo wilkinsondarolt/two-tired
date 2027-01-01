@@ -14,8 +14,13 @@ func _ready() -> void:
 	for i in 9:
 		_puffs.append(Props.ball(self, 0.26, Vector3.ZERO, Color("f3ead9") if i % 2 else Color("d9cbb6")))
 	for i in 8:
-		var fur := Color("f0954a") if i % 2 else Color("5a5468")
+		var fur: Color = Looks.FURS[game.night_setup.cat_look((i + 1) % 2).fur]
 		_bits.append(Props.ball(self, 0.085, Vector3.ZERO, fur, Vector3(1, 1, 2.2)))
+
+
+## 1..0 as the cats get closer to breaking something.
+func time_left() -> float:
+	return _until_break / Cats.BREAKS_AFTER
 
 
 func offer(p: Parent) -> Offer:

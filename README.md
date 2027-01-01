@@ -7,9 +7,9 @@ Made with Godot 4.8. The models and sounds are generated in code, so there are n
 ## Pick your night
 
 - **Family:** mom and dad, two moms, two dads, solo mom or solo dad.
-- **Names:** rename the parents and the cats on the title screen. The game remembers them.
+- **Names and looks:** rename the parents and the cats on the title screen, and change how they look under Customize. The game remembers them.
 - **Players:** two, or one player switching between both parents.
-- **Feeding:** formula takes a few steps in the kitchen and anyone can do it. Breastfeeding needs no bottles, but a mom has to carry the baby to a seat (rocking chair, sofa or bed) and stay there for 10 seconds. With two dads or a solo dad it's formula.
+- **Feeding:** formula takes a few steps in the kitchen and anyone can do it. Breastfeeding needs no bottles, but a parent who can breastfeed has to carry the baby to a seat (rocking chair, sofa or bed) and stay there for 10 seconds. Who can is up to you: set it for each parent under Customize.
 - **Solo parent is the hard mode:** nobody to hug or take over, stress climbs 25% faster, the star goals stay those of two parents, and the second burnout ends the night.
 
 ## Play
@@ -32,12 +32,14 @@ Or open the folder in Godot and press F5.
 
 Tap Use once to start a longer job. It carries on by itself until you move.
 
+Each card on the to-do list shows its next step in bold, and everything on a timer has a bar: machines, cats about to break something, burnouts and the next hug.
+
 ## Rules
 
 | Chore | Steps |
 |---|---|
 | Feed the baby (formula) | Bottle rack, formula, warmer (it spoils if forgotten), baby, then wash the bottle. There are only two. |
-| Breastfeed | Mom carries the baby to a seat and stays until the bar fills |
+| Breastfeed | A parent who can carries the baby to a seat and stays until the bar fills |
 | Change diaper | Baby to the changing table, then a clean diaper. Bin the dirty one: holding it is stressful. |
 | Rock to sleep | Carry the baby to the rocking chair, sit, and stay 5 seconds |
 | Laundry | Basket, washer, wardrobe |
@@ -53,6 +55,7 @@ Tap Use once to start a longer job. It carries on by itself until you move.
 ## Changing things
 
 - Level layout: the text map in `scripts/house.gd`
+- Skins, hair, shirts and cat coats: `scripts/looks.gd`
 - Chores, timers and points: `scripts/chores.gd`
 - Night length, stars and stress rates: `scripts/game.gd`
 - Cat fights and how often the cats climb: `scripts/cats.gd`; how long they take to push something off: `scripts/cat.gd`
@@ -75,4 +78,4 @@ For itch.io, zip the contents of `build/web` (with `index.html` at the top of th
     godot --headless --fixed-fps 60 --path . -- --controls_test
     godot --headless --fixed-fps 60 --path . -- --autoplay --seed=1
 
-The first sends key and gamepad presses and checks the result. The second has bots play a full night and prints the score; add `--family=N`, `--breastfeed`, `--solo` (one player, switching), `--lazy` (never rest) or `--idle` to compare balance.
+The first sends key and gamepad presses and checks the result; `--only=looks,tracking` runs just those parts. The second has bots play a full night and prints the score; add `--family=N`, `--breastfeed`, `--solo` (one player, switching), `--lazy` (never rest) or `--idle` to compare balance.

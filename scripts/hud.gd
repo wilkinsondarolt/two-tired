@@ -59,6 +59,7 @@ func _draw() -> void:
 	_draw_chores()
 	_draw_score()
 	_draw_clock()
+	_draw_hug()
 	for p in game.parents:
 		_draw_card(p)
 	if game.solo:
@@ -74,11 +75,11 @@ func _draw_machines() -> void:
 		if s.cat:
 			continue
 		if s.progress() >= 0.0:
-			_bar(_at(s.global_position, 1.5), 46, s.progress(), GREEN)
+			_gauge(_at(s.global_position, 1.5), Items.WARM_BOTTLE if s.kind == "warmer" else Items.CLEAN_LAUNDRY, s.progress(), GREEN)
 		elif s.danger() >= 0.0:
-			var spot := _at(s.global_position, 1.6)
-			_bar(spot, 46, 1.0 - s.danger(), AMBER if s.danger() < 0.5 else RED)
-			_tag(spot - Vector2(0, 20), "Ready", GREEN if s.danger() < 0.5 else RED)
+			var spot := _at(s.global_position, 1.5)
+			_gauge(spot, Items.WARM_BOTTLE, 1.0 - s.danger(), AMBER if s.danger() < 0.5 else RED)
+			_tag(spot - Vector2(0, 27), "Ready", GREEN if s.danger() < 0.5 else RED)
 		elif s.kind == "washer" and s.item == Items.CLEAN_LAUNDRY:
 			_tag(_at(s.global_position, 1.5), "Done", GREEN)
 		elif s.kind in ["hamper", "litter"] and s.stock > 0 or s.kind == "bowl" and game.chores.active("cats"):
@@ -93,6 +94,9 @@ func _draw_cats() -> void:
 			spot.y = maxf(spot.y, BELOW_CARDS - 12.0)
 			_tag(spot, "%s!" % s.cat.cname, AMBER if left > 0.5 else RED)
 			_bar(spot + Vector2(0, 19), 46, left, AMBER if left > 0.5 else RED)
+	if game.cats.fight:
+		var left := game.cats.fight.time_left()
+		_bar(_at(game.cats.fight.global_position, 1.25), 60, left, AMBER if left > 0.5 else RED)
 	for thing in game.dropped:
 		if thing.landed:
 			_tag(_at(thing.global_position, 0.75), "!", AMBER)
@@ -127,6 +131,7 @@ func _draw_parent(p: Parent) -> void:
 			_bar(_at(pos, 1.95), 60, 1.0 - p.work_left / p.work_total, p.color)
 		Parent.State.BURNED_OUT:
 			_tag(_at(pos, 0.9), "Burned out", RED)
+			_bar(_at(pos, 0.9) + Vector2(0, 20), 60, p.recovery(), p.color)
 		Parent.State.RESTING:
 			if p.asleep():
 				_draw_snores(_at(pos, 1.3))
@@ -185,7 +190,7 @@ func _draw_chores() -> void:
 		_panel(rect, PAPER, 10, RED if chore.late else PAPER, 3)
 		draw_texture_rect(icons.of(info.icon), Rect2(rect.position + Vector2(5, 8), Vector2(46, 46)), false)
 		_text(rect.position + Vector2(54, 25), info.title, 17, INK, false, _bold)
-		draw_multiline_string(_font, rect.position + Vector2(54, 42), info.steps, HORIZONTAL_ALIGNMENT_LEFT, card.x - 60, 12, 2, MUTED)
+		_draw_steps(rect.position + Vector2(54, 42), info.steps, game.chores.step(chore.type), card.x - 60)
 		var track := Rect2(rect.position + Vector2(10, card.y - 13), Vector2(card.x - 20, 6))
 		if chore.late:
 			_panel(track, RED, 3)
@@ -193,6 +198,27 @@ func _draw_chores() -> void:
 			_panel(track, Color("e8dcc8"), 3)
 			_panel(Rect2(track.position, Vector2(maxf(6.0, track.size.x * left), 6)), tone, 3)
 	draw_set_transform(Vector2.ZERO)
+
+
+## The steps of a chore in a row: done in green, the next one in bold.
+func _draw_steps(spot: Vector2, steps: String, next: int, room: float) -> void:
+	var at := Vector2.ZERO
+	var all := steps.split(" > ")
+	for i in all.size():
+		var font: Font = _bold if i == next else _font
+		var color := GREEN if i < next else (INK if i == next else MUTED)
+		var words := all[i].split(" ")
+		for n in words.size():
+			var last := n == words.size() - 1
+			var wide := _width(words[n], 12, font)
+			var arrow := _width(">", 12) + 4.0 if last and i < all.size() - 1 else 0.0
+			if at.x > 0.0 and at.x + wide + arrow > room:
+				at = Vector2(0, at.y + 14)
+			_text(spot + at, words[n], 12, color, false, font)
+			at.x += wide + 4.0
+			if last and i < all.size() - 1:
+				_text(spot + at, ">", 12, MUTED)
+				at.x += arrow + 4.0
 
 
 func _draw_score() -> void:
@@ -216,6 +242,15 @@ func _draw_clock() -> void:
 	var track := Rect2(rect.position + Vector2(12, 42), Vector2(94, 8))
 	_panel(track, Color("574b63"), 4)
 	_panel(Rect2(track.position, Vector2(maxf(8.0, track.size.x * game.night()), 8)), Color("f7cf5e"), 4)
+
+
+## Counts down to the next hug.
+func _draw_hug() -> void:
+	if game.hug_wait <= 0.0:
+		return
+	var spot := Vector2(size.x * 0.5, size.y - 46)
+	_text(spot + Vector2(-58, 6), "Next hug", 15, Color(1, 1, 1, 0.75))
+	_bar(spot + Vector2(40, 0), 64, 1.0 - game.hug_wait / Game.HUG_WAIT, PINK)
 
 
 func _draw_card(p: Parent) -> void:
@@ -254,6 +289,15 @@ func _bar(spot: Vector2, width: float, value: float, color: Color) -> void:
 	_panel(rect, INK, 6)
 	var inner := rect.grow(-3)
 	_panel(Rect2(inner.position, Vector2(maxf(6.0, inner.size.x * clampf(value, 0, 1)), inner.size.y)), color, 3)
+
+
+## A bar with a picture of what is being made.
+func _gauge(spot: Vector2, item: int, value: float, color: Color) -> void:
+	var rect := Rect2(spot - Vector2(54, 16), Vector2(108, 32))
+	rect.position.x = clampf(rect.position.x, 6.0, size.x - rect.size.x - 6.0)
+	_panel(rect, PAPER, 16, INK, 2)
+	draw_texture_rect(icons.of(item), Rect2(rect.position + Vector2(5, 2), Vector2(28, 28)), false)
+	_bar(rect.position + Vector2(68, 16), 62, value, color)
 
 
 func _tag(spot: Vector2, text: String, color: Color) -> void:

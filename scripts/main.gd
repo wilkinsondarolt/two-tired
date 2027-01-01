@@ -17,6 +17,8 @@ var _feeding: Array[Button] = []
 var _name_fields: Array[LineEdit] = []
 ## The names in the controls table, which follow what is being typed.
 var _key_owners: Array[Label] = []
+var _looks_button: Button
+var _looks: LooksScreen
 var _testing := false
 var _asked_fullscreen := false
 
@@ -34,7 +36,7 @@ func _ready() -> void:
 		return OS.get_cmdline_user_args().has("--" + test))
 	_testing = not tests.is_empty()
 	if not _testing:
-		choice.load_names()
+		choice.load_family()
 	_new_game()
 	_show_title()
 	for test: String in tests:
@@ -82,6 +84,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.button_index == JOY_BUTTON_Y and _pads_label and not choice.is_lone() and not choice.one_player:
 			Controls.flipped = not Controls.flipped
 			_refresh_pads()
+		elif event.button_index == JOY_BUTTON_B and _looks:
+			_leave_looks()
+			return
 		elif event.button_index == JOY_BUTTON_B and _paused:
 			_resume()
 			return
@@ -90,7 +95,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("fullscreen"):
 		_set_fullscreen(not _is_fullscreen())
 	elif event.is_action_pressed("pause") or event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START:
-		if _paused:
+		if _looks:
+			_leave_looks()
+		elif _paused:
 			_resume()
 		elif game.running:
 			_pause()
@@ -121,7 +128,7 @@ func play() -> void:
 		_asked_fullscreen = true
 		_set_fullscreen(true)
 	if not _testing:
-		choice.save_names()
+		choice.save_family()
 	_resume()
 	_new_game()
 	Controls.start_night()
@@ -180,6 +187,30 @@ func _show_title() -> void:
 	_refresh_title()
 
 
+func _show_looks() -> void:
+	var box := _open("Who's who", 980)
+	_label(box, "Press a button to change it. The baby takes after the parents.", 17, Hud.MUTED)
+	var looks := LooksScreen.new()
+	box.add_child(looks)
+	looks.setup(self, choice)
+	_looks = looks
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	box.add_child(row)
+	for entry: Array in [["Done", _leave_looks], ["Surprise me", looks.surprise], ["The usual looks", looks.usual]]:
+		_button(row, entry[0], entry[1]).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	looks.focus_first()
+
+
+## The house behind the title shows the new looks straight away.
+func _leave_looks() -> void:
+	if not _testing:
+		choice.save_family()
+	_new_game()
+	_show_title()
+	_looks_button.grab_focus()
+
+
 ## Greys out what the chosen family can't do and explains the choice.
 func _refresh_title() -> void:
 	for button in _players:
@@ -192,7 +223,10 @@ func _refresh_title() -> void:
 	_feeding[1].disabled = not choice.can_breastfeed()
 	var hint := "Formula: a few steps in the kitchen, and anyone can do it."
 	if choice.breastfeeds():
-		hint = "Breastfeeding: no bottles, but a mom has to sit down with the baby."
+		var who := range(choice.parents().size()).filter(choice.nurses).map(choice.parent_name)
+		hint = "Breastfeeding: no bottles, but %s has to sit down with the baby." % " or ".join(who)
+	elif not choice.can_breastfeed():
+		hint += " For breastfeeding, pick who can under Customize."
 	var family := "Rest, hug, and don't both burn out at once."
 	if choice.is_lone():
 		family = "Extra hard: nobody to hug or take over, and a second burnout ends the night."
@@ -209,12 +243,15 @@ func _name_row(box: Container) -> void:
 	_row_title(row, "Names")
 	_name_fields.clear()
 	for i in 2:
-		_name_field(row, choice.parent_names, i, NightSetup.PARENT_NAMES[i], Game.PLAYER_COLORS[i])
+		_name_field(row, choice.parent_names, i, NightSetup.PARENT_NAMES[i], Looks.SHIRTS[choice.parent_look(i).shirt])
 	for i in 2:
-		_name_field(row, choice.cat_names, i, NightSetup.CAT_NAMES[i], Cats.FURS[i])
+		_name_field(row, choice.cat_names, i, NightSetup.CAT_NAMES[i], Looks.FURS[choice.cat_look(i).fur])
 	# Left and right stay in the row instead of jumping to a button below.
 	_name_fields[0].focus_neighbor_left = ^"."
-	_name_fields[3].focus_neighbor_right = ^"."
+	_looks_button = _button(row, "Customize", _show_looks)
+	_looks_button.custom_minimum_size = Vector2(100, 40)
+	_looks_button.add_theme_font_size_override("font_size", 16)
+	_looks_button.add_theme_stylebox_override("focus", _outline())
 
 
 func _name_field(row: Container, names: Array[String], i: int, usual: String, color: Color) -> void:
@@ -242,8 +279,7 @@ func _name_field(row: Container, names: Array[String], i: int, usual: String, co
 	field.add_theme_stylebox_override("focus", _outline())
 	field.text_changed.connect(func(text: String) -> void:
 		names[i] = text
-		_refresh_key_owners()
-		_refresh_pads())
+		_refresh_title())
 	row.add_child(field)
 	_name_fields.append(field)
 
@@ -340,6 +376,7 @@ func _open(title: String, width: float) -> VBoxContainer:
 
 
 func _close() -> void:
+	_looks = null
 	_pads_label = null
 	if _screen:
 		_screen.queue_free()
