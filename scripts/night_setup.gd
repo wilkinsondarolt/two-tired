@@ -10,10 +10,45 @@ const FAMILIES: Array = [
 	{"label": "Solo dad", "parents": ["dad"]},
 ]
 
+const PARENT_NAMES: Array[String] = ["Sam", "Alex"]
+const CAT_NAMES: Array[String] = ["Mango", "Pixel"]
+const NAME_LENGTH := 10
+const SAVE := "user://names.cfg"
+
 var family := 0
 ## One player looking after both parents, switching between them.
 var one_player := false
 var breastfeeding := false
+## What was typed on the title; a blank one means the usual name.
+var parent_names: Array[String] = PARENT_NAMES.duplicate()
+var cat_names: Array[String] = CAT_NAMES.duplicate()
+
+
+func parent_name(i: int) -> String:
+	var typed := parent_names[i].strip_edges()
+	return typed if typed else PARENT_NAMES[i]
+
+
+func cat_name(i: int) -> String:
+	var typed := cat_names[i].strip_edges()
+	return typed if typed else CAT_NAMES[i]
+
+
+func save_names() -> void:
+	var file := ConfigFile.new()
+	for i in 2:
+		file.set_value("parents", str(i), parent_name(i))
+		file.set_value("cats", str(i), cat_name(i))
+	file.save(SAVE)
+
+
+func load_names() -> void:
+	var file := ConfigFile.new()
+	if file.load(SAVE) != OK:
+		return
+	for i in 2:
+		parent_names[i] = str(file.get_value("parents", str(i), PARENT_NAMES[i])).left(NAME_LENGTH)
+		cat_names[i] = str(file.get_value("cats", str(i), CAT_NAMES[i])).left(NAME_LENGTH)
 
 
 func parents() -> Array:

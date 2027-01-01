@@ -5,7 +5,7 @@ class_name House
 ##   C  crib          T  changing table   D  diaper shelf    O  rocking chair
 ##   R  bottle rack   F  formula          H  bottle warmer   S  sink
 ##   A  cat food      o  cat bowl         K  counter         b  bin
-##   U  laundry basket   W  washer        N  wardrobe
+##   U  laundry basket   W  washer        N  wardrobe         L  litter box
 ##   Z  bed (one long station)            Y  sofa (one seat per cell)
 ##   P  plant, B  toys (just furniture)
 
@@ -21,7 +21,7 @@ const MAP: Array[String] = [
 	"#.....#YY....#...U#",
 	"#Z...........#....#",
 	"#Z....#..........W#",
-	"#N....#P...oK#....#",
+	"#N....#P...oK#LL..#",
 	"###################",
 ]
 
@@ -29,7 +29,7 @@ const KINDS := {
 	"C": "crib", "T": "table", "D": "diapers", "O": "rocker",
 	"R": "rack", "F": "formula", "H": "warmer", "S": "sink",
 	"A": "cat_food", "o": "bowl", "K": "counter", "b": "bin",
-	"U": "hamper", "W": "washer", "N": "wardrobe",
+	"U": "hamper", "W": "washer", "N": "wardrobe", "L": "litter",
 	"Z": "bed", "Y": "sofa", "P": "plant", "B": "toys",
 }
 
@@ -62,6 +62,18 @@ static func at(cell: Vector2i) -> String:
 
 static func is_floor(cell: Vector2i) -> bool:
 	return at(cell) == "."
+
+
+## The way furniture on a cell faces: away from the wall behind it, into the
+## room. Without a wall it faces any open side, towards the camera if it can.
+static func front(cell: Vector2i) -> Vector2i:
+	var open: Array[Vector2i] = []
+	for side: Vector2i in [Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]:
+		if is_floor(cell + side):
+			if at(cell - side) == "#":
+				return side
+			open.append(side)
+	return open[0] if open else Vector2i.DOWN
 
 
 static func to_world(cell: Vector2i) -> Vector3:

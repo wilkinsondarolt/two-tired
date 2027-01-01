@@ -244,7 +244,7 @@ func rest_at(station: Station) -> void:
 	_stand_spot = global_position
 	_shape.disabled = true
 	global_position = seat.global_position
-	_facing = Vector3(0, 0, 1)
+	_facing = Vector3(seat.edge().x, 0, seat.edge().y)
 	velocity = Vector3.ZERO
 
 
@@ -383,8 +383,10 @@ func _animate(delta: float) -> void:
 				if seat.kind == "rocker":
 					lean = sin(game.clock * 2.6) * 0.13
 	_model.rotation.x = lerp_angle(_model.rotation.x, lean, minf(1.0, delta * 12.0))
-	_model.position.y = lift
-	_model.position.z = 0.85 if lean < -1.0 and state == State.RESTING else (0.12 if state == State.RESTING else 0.0)
+	var forward := 0.0
+	if state == State.RESTING:
+		forward = 0.85 if seat.kind == "bed" else 0.12
+	_model.position = _facing * forward + Vector3(0, lift, 0)
 	var shake := sin(game.clock * 22.0) * 0.06 if state == State.WORKING else 0.0
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0

@@ -7,6 +7,7 @@ enum {
 	CAT_FOOD, DIRTY_LAUNDRY, CLEAN_LAUNDRY,
 	MILK, # only an icon, for breastfeeding
 	FORMULA, # only ever falls off its shelf
+	LITTER,
 }
 
 const NAMES := {
@@ -14,6 +15,7 @@ const NAMES := {
 	BOTTLE: "Empty bottle", COLD_BOTTLE: "Cold bottle", WARM_BOTTLE: "Warm bottle",
 	DIRTY_BOTTLE: "Used bottle", SPOILED_BOTTLE: "Spoiled bottle",
 	CAT_FOOD: "Cat food", DIRTY_LAUNDRY: "Dirty laundry", CLEAN_LAUNDRY: "Clean laundry", MILK: "Milk", FORMULA: "Formula",
+	LITTER: "Used litter",
 }
 
 const SKIN := Color("f2c3a0")
@@ -55,6 +57,11 @@ static func build(item: int) -> Node3D:
 			Props.tube(root, 0.22, 0.42, Vector3(0, 0.21, 0), Color("f7cf5e"))
 			Props.tube(root, 0.23, 0.07, Vector3(0, 0.45, 0), Color("fbf3e4"))
 			Props.ball(root, 0.11, Vector3(0, 0.2, 0.2), Color("fbf3e4"), Vector3(1, 1, 0.3))
+		LITTER:
+			Props.ball(root, 0.2, Vector3(0, 0.17, 0), Color("8fbf7f"), Vector3(1, 0.85, 1))
+			Props.tube(root, 0.06, 0.1, Vector3(0, 0.36, 0), Color("8fbf7f"))
+			for x: float in [-0.07, 0.07]:
+				Props.ball(root, 0.07, Vector3(x, 0.43, 0), Color("71a662"), Vector3(1.1, 0.7, 0.6))
 		DIRTY_LAUNDRY:
 			_laundry(root, Color("8d7f6a"), Color("7a6f86"), Color("6d7f63"))
 		CLEAN_LAUNDRY:

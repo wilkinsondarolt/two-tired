@@ -2,11 +2,12 @@
 
 A couch co-op game about parents, one newborn and two cats. Get through one night: clear the to-do list, stop the cat fights, and rest before the stress gets you.
 
-Made with Godot 4.7. The models and sounds are generated in code, so there are no assets to import except the font (Fredoka, OFL licence in `fonts/`).
+Made with Godot 4.8. The models and sounds are generated in code, so there are no assets to import except the font (Fredoka, OFL licence in `fonts/`).
 
 ## Pick your night
 
 - **Family:** mom and dad, two moms, two dads, solo mom or solo dad.
+- **Names:** rename the parents and the cats on the title screen. The game remembers them.
 - **Players:** two, or one player switching between both parents.
 - **Feeding:** formula takes a few steps in the kitchen and anyone can do it. Breastfeeding needs no bottles, but a mom has to carry the baby to a seat (rocking chair, sofa or bed) and stay there for 10 seconds. With two dads or a solo dad it's formula.
 - **Solo parent is the hard mode:** nobody to hug or take over, stress climbs 25% faster, the star goals stay those of two parents, and the second burnout ends the night.
@@ -27,7 +28,7 @@ Or open the folder in Godot and press F5.
 - **Two players:** one gamepad plays Alex; with two, each parent gets one. Press Y on the title screen to swap who they play.
 - **Solo parent:** every key set and gamepad drives the one parent.
 - **One player:** Tab (Y or LB on a gamepad) switches parent. The one you leave keeps working or resting.
-- Esc (Start on a gamepad) pauses, M mutes.
+- Esc (Start on a gamepad) pauses, M mutes, F11 switches between full screen and a window.
 
 Tap Use once to start a longer job. It carries on by itself until you move.
 
@@ -41,6 +42,7 @@ Tap Use once to start a longer job. It carries on by itself until you move.
 | Rock to sleep | Carry the baby to the rocking chair, sit, and stay 5 seconds |
 | Laundry | Basket, washer, wardrobe |
 | Feed the cats | Cat food, bowl. Hungry cats fight sooner. |
+| Scoop the litter | Both litter boxes, then a bin. One bag holds both. |
 
 - **Late chores** cost points and stay on the list. The baby starts crying when a baby chore is running out.
 - **Cat fights** stress everyone. Leave one too long and something breaks, which also wakes the baby.
@@ -55,6 +57,18 @@ Tap Use once to start a longer job. It carries on by itself until you move.
 - Night length, stars and stress rates: `scripts/game.gd`
 - Cat fights and how often the cats climb: `scripts/cats.gd`; how long they take to push something off: `scripts/cat.gd`
 - What each piece of furniture does: `offer()` in `scripts/station.gd`
+
+## Build
+
+Install the Godot export templates, then:
+
+    mkdir -p build/web build/windows build/linux && touch build/.gdignore
+    godot --headless --export-release Web
+    godot --headless --export-release Windows
+    godot --headless --export-release macOS
+    godot --headless --export-release Linux
+
+For itch.io, zip the contents of `build/web` (with `index.html` at the top of the zip) and tick "This file will be played in the browser".
 
 ## Tests
 

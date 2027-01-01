@@ -18,6 +18,9 @@ const LONE_BURNOUTS := 2
 const HUG_WAIT := 30.0
 const BURNOUT_PENALTY := 40
 const MAX_STRESS_RATE := 2.4
+## The view that shows the whole house on a 16:9 screen.
+const FOV := 34.6
+const ASPECT := 16.0 / 9.0
 
 var night_setup: NightSetup
 ## One player switching between two parents.
@@ -92,7 +95,7 @@ func _add_parent(role: String) -> void:
 	var i := parents.size()
 	var p := Parent.new()
 	world.add_child(p)
-	p.setup(self, i, role, ["Sam", "Alex"][i], PLAYER_COLORS[i], HAIR_COLORS[i], House.PARENT_STARTS[i])
+	p.setup(self, i, role, night_setup.parent_name(i), PLAYER_COLORS[i], HAIR_COLORS[i], House.PARENT_STARTS[i])
 	parents.append(p)
 
 
@@ -116,8 +119,9 @@ func _build_stations() -> void:
 
 func _build_light() -> void:
 	camera = Camera3D.new()
-	camera.fov = 34.6
 	add_child(camera)
+	get_viewport().size_changed.connect(_fit_camera)
+	_fit_camera()
 	camera.look_at_from_position(Vector3(0, 15.6, 11.2), Vector3(0, 0, -0.1))
 	camera.make_current()
 	_env = Environment.new()
@@ -141,6 +145,18 @@ func _build_light() -> void:
 		lamp.light_color = Color("ffc27a")
 		add_child(lamp)
 		_lamps.append(lamp)
+
+
+## Screens narrower than 16:9 keep the full width of the house and show more
+## above and below it.
+func _fit_camera() -> void:
+	var view := get_viewport().get_visible_rect().size
+	if view.x / view.y < ASPECT:
+		camera.keep_aspect = Camera3D.KEEP_WIDTH
+		camera.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(FOV) * 0.5) * ASPECT))
+	else:
+		camera.keep_aspect = Camera3D.KEEP_HEIGHT
+		camera.fov = FOV
 
 
 ## 0 is ten at night, 1 is six in the morning.
@@ -202,6 +218,13 @@ func station(kind: String) -> Station:
 		if s.kind == kind:
 			return s
 	return null
+
+
+## Whether there is still litter to scoop, or a bag of it lying around.
+func litter_left() -> bool:
+	return (stations.any(func(s: Station) -> bool: return s.item == Items.LITTER or s.kind == "litter" and s.stock > 0)
+		or parents.any(func(p: Parent) -> bool: return p.held == Items.LITTER)
+		or dropped.any(func(thing: Dropped) -> bool: return thing.item == Items.LITTER))
 
 
 func targets(p: Parent) -> Array[Node3D]:

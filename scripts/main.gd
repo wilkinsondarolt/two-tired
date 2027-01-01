@@ -14,6 +14,11 @@ var _hint: Label
 var _pads_label: Label
 var _players: Array[Button] = []
 var _feeding: Array[Button] = []
+var _name_fields: Array[LineEdit] = []
+## The names in the controls table, which follow what is being typed.
+var _key_owners: Array[Label] = []
+var _testing := false
+var _asked_fullscreen := false
 
 
 func _ready() -> void:
@@ -25,10 +30,15 @@ func _ready() -> void:
 	_layer = CanvasLayer.new()
 	_layer.layer = 10
 	add_child(_layer)
+	var tests := ["autoplay", "controls_test"].filter(func(test: String) -> bool:
+		return OS.get_cmdline_user_args().has("--" + test))
+	_testing = not tests.is_empty()
+	if not _testing:
+		choice.load_names()
 	_new_game()
 	_show_title()
-	for test: String in ["autoplay", "controls_test"]:
-		if OS.get_cmdline_user_args().has("--" + test):
+	for test: String in tests:
+		if ResourceLoader.exists("res://tests/%s.gd" % test):
 			var node: Node = load("res://tests/%s.gd" % test).new()
 			node.main = self
 			add_child(node)
@@ -57,12 +67,12 @@ func _refresh_pads() -> void:
 	elif choice.is_lone() or choice.one_player:
 		_pads_label.text = "Gamepad ready."
 	elif count == 1:
-		var names := ["Sam", "Alex"]
+		var names := [choice.parent_name(0), choice.parent_name(1)]
 		var now := Controls.parent_of(Controls.pads()[0])
 		_pads_label.text = "The gamepad plays %s. Press Y to give it to %s." % [names[now], names[1 - now]]
 	else:
 		var first := Controls.parent_of(Controls.pads()[0])
-		_pads_label.text = "Gamepad 1 plays %s, gamepad 2 plays %s. Press Y to swap." % (["Sam", "Alex"] if first == 0 else ["Alex", "Sam"])
+		_pads_label.text = "Gamepad 1 plays %s, gamepad 2 plays %s. Press Y to swap." % [choice.parent_name(first), choice.parent_name(1 - first)]
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -77,6 +87,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 	if event.is_action_pressed("mute"):
 		sfx.toggle_mute()
+	elif event.is_action_pressed("fullscreen"):
+		_set_fullscreen(not _is_fullscreen())
 	elif event.is_action_pressed("pause") or event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START:
 		if _paused:
 			_resume()
@@ -94,7 +106,22 @@ func _new_game() -> void:
 	add_child(game)
 
 
+func _is_fullscreen() -> bool:
+	return DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+
+
+func _set_fullscreen(on: bool) -> void:
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
 func play() -> void:
+	# A browser only goes full screen after a click or key press. Ask once, so
+	# someone who left full screen isn't pulled back in.
+	if OS.has_feature("web") and not _asked_fullscreen:
+		_asked_fullscreen = true
+		_set_fullscreen(true)
+	if not _testing:
+		choice.save_names()
 	_resume()
 	_new_game()
 	Controls.start_night()
@@ -133,13 +160,21 @@ func _show_title() -> void:
 	_label(box, "One newborn. Two cats. Eight hours until morning.", 18, Hud.MUTED)
 	var families := NightSetup.FAMILIES.map(func(family: Dictionary) -> String: return family.label)
 	_choice(box, "Family", families, choice.family, func(i: int) -> void: choice.family = i)
+	_name_row(box)
 	_players = _choice(box, "Players", ["Two players", "One player, switching"], int(choice.one_player),
 		func(i: int) -> void: choice.one_player = i == 1)
 	_feeding = _choice(box, "Feeding", ["Formula", "Breastfeeding"], int(choice.breastfeeding),
 		func(i: int) -> void: choice.breastfeeding = i == 1)
 	_hint = _label(box, "", 16, Hud.INK)
 	_hint.custom_minimum_size.y = 44
-	_button(box, "Start the night", play).grab_focus()
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	box.add_child(row)
+	var start := _button(row, "Start the night", play)
+	start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	start.grab_focus()
+	if not OS.has_feature("web"):
+		_button(row, "Quit", get_tree().quit).custom_minimum_size.x = 100
 	_controls(box)
 	_pads_label = _label(box, "", 15, Hud.INK)
 	_refresh_title()
@@ -149,6 +184,7 @@ func _show_title() -> void:
 func _refresh_title() -> void:
 	for button in _players:
 		button.disabled = choice.is_lone()
+	_name_fields[1].visible = not choice.is_lone()
 	_players[0].set_pressed_no_signal(not choice.is_lone() and not choice.one_player)
 	_players[1].set_pressed_no_signal(choice.switches())
 	_feeding[0].set_pressed_no_signal(not choice.breastfeeds())
@@ -161,17 +197,75 @@ func _refresh_title() -> void:
 	if choice.is_lone():
 		family = "Extra hard: nobody to hug or take over, and a second burnout ends the night."
 	_hint.text = hint + "\n" + family
+	_refresh_key_owners()
 	_refresh_pads()
+
+
+## One field per parent and cat, framed in their own colour.
+func _name_row(box: Container) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	box.add_child(row)
+	_row_title(row, "Names")
+	_name_fields.clear()
+	for i in 2:
+		_name_field(row, choice.parent_names, i, NightSetup.PARENT_NAMES[i], Game.PLAYER_COLORS[i])
+	for i in 2:
+		_name_field(row, choice.cat_names, i, NightSetup.CAT_NAMES[i], Cats.FURS[i])
+	# Left and right stay in the row instead of jumping to a button below.
+	_name_fields[0].focus_neighbor_left = ^"."
+	_name_fields[3].focus_neighbor_right = ^"."
+
+
+func _name_field(row: Container, names: Array[String], i: int, usual: String, color: Color) -> void:
+	var field := LineEdit.new()
+	field.text = names[i]
+	field.placeholder_text = usual
+	field.max_length = NightSetup.NAME_LENGTH
+	field.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	field.select_all_on_focus = true
+	field.custom_minimum_size.y = 40
+	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	field.add_theme_font_override("font", Hud.bolder(row.get_theme_default_font(), 550))
+	field.add_theme_font_size_override("font_size", 16)
+	field.add_theme_color_override("font_color", Hud.INK)
+	field.add_theme_color_override("font_placeholder_color", Color("c9bfae"))
+	field.add_theme_color_override("caret_color", Hud.INK)
+	field.add_theme_color_override("font_selected_color", Hud.INK)
+	field.add_theme_color_override("selection_color", Color("f7cf5e"))
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color.WHITE
+	style.set_corner_radius_all(14)
+	style.set_border_width_all(3)
+	style.border_color = color
+	field.add_theme_stylebox_override("normal", style)
+	field.add_theme_stylebox_override("focus", _outline())
+	field.text_changed.connect(func(text: String) -> void:
+		names[i] = text
+		_refresh_key_owners()
+		_refresh_pads())
+	row.add_child(field)
+	_name_fields.append(field)
+
+
+func _refresh_key_owners() -> void:
+	_key_owners[0].text = choice.parent_name(0)
+	# A solo parent answers to both sets of keys.
+	_key_owners[1].text = "or" if choice.is_lone() else choice.parent_name(1)
+
+
+func _row_title(row: Container, title: String) -> void:
+	var label := _label(row, title, 17, Hud.INK)
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	label.custom_minimum_size.x = 76
 
 
 func _choice(box: Container, title: String, options: Array, chosen: int, picked: Callable) -> Array[Button]:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	box.add_child(row)
-	var label := _label(row, title, 17, Hud.INK)
-	label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	label.custom_minimum_size.x = 76
+	_row_title(row, title)
 	var group := ButtonGroup.new()
 	var buttons: Array[Button] = []
 	for i in options.size():
@@ -292,16 +386,20 @@ func _controls(box: Container) -> void:
 	box.add_child(grid)
 	var rows := [
 		["", "Move", "Use", "Dash"],
-		["Sam", "W A S D", "E or Space", "Q"],
-		["Alex", "Arrows", "Enter", "Shift"],
+		["", "W A S D", "E or Space", "Q"],
+		["", "Arrows", "Enter", "Shift"],
 		["Gamepad", "Stick", "A", "B, X or RB"],
 	]
+	_key_owners.clear()
 	for row: Array in rows:
 		for i in row.size():
 			var label := _label(grid, row[i], 16, Hud.MUTED if row == rows[0] else Hud.INK)
 			label.autowrap_mode = TextServer.AUTOWRAP_OFF
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_label(box, "Tab, Y or LB switches parent in one-player mode.  Esc or Start pauses.  M mutes.", 15, Hud.MUTED)
+			if i == 0 and row in [rows[1], rows[2]]:
+				_key_owners.append(label)
+	_refresh_key_owners()
+	_label(box, "Tab, Y or LB switches parent.  Esc or Start pauses.  M mutes.  F11 full screen.", 15, Hud.MUTED)
 
 
 class StarRow:

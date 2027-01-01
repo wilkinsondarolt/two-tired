@@ -10,7 +10,7 @@ const KEYS := {
 	"p1_use": [KEY_E, KEY_SPACE], "p1_dash": [KEY_Q],
 	"p2_left": [KEY_LEFT], "p2_right": [KEY_RIGHT], "p2_up": [KEY_UP], "p2_down": [KEY_DOWN],
 	"p2_use": [KEY_ENTER, KEY_KP_ENTER], "p2_dash": [KEY_SHIFT],
-	"swap": [KEY_TAB], "pause": [KEY_ESCAPE, KEY_P], "mute": [KEY_M],
+	"swap": [KEY_TAB], "pause": [KEY_ESCAPE, KEY_P], "mute": [KEY_M], "fullscreen": [KEY_F11],
 }
 
 const ANY_DEVICE := -1

@@ -14,11 +14,12 @@ const TYPES := {
 	"cuddle": {"title": "Rock to sleep", "steps": "Baby to the rocking chair", "icon": Items.BABY, "time": 38.0, "points": 20, "baby": true},
 	"laundry": {"title": "Do the laundry", "steps": "Basket > Washer > Wardrobe", "icon": Items.CLEAN_LAUNDRY, "time": 60.0, "points": 30, "baby": false},
 	"cats": {"title": "Feed the cats", "steps": "Cat food > Bowl", "icon": Items.CAT_FOOD, "time": 40.0, "points": 10, "baby": false},
+	"litter": {"title": "Scoop the litter", "steps": "Both litter boxes > Bin", "icon": Items.LITTER, "time": 50.0, "points": 20, "baby": false},
 }
 ## Replaces "feed" when the family breastfeeds.
 const NURSING := {"title": "Breastfeed", "steps": "Mom takes the baby to any seat", "icon": Items.MILK, "time": 42.0, "points": 30, "baby": true}
 ## The night opens with a fixed order, so every chore is met once.
-const OPENING: Array = [[1.5, "feed"], [13.0, "cats"], [22.0, "laundry"], [38.0, "diaper"], [52.0, "cuddle"]]
+const OPENING: Array = [[1.5, "feed"], [13.0, "cats"], [22.0, "laundry"], [38.0, "diaper"], [52.0, "cuddle"], [64.0, "litter"]]
 const LATE_PENALTY := 10
 
 var game: Game
@@ -78,6 +79,10 @@ func add(type: String) -> void:
 		game.station("hamper").add_laundry()
 	elif type == "cats":
 		game.station("bowl").show_food(false)
+	elif type == "litter":
+		for s in game.stations:
+			if s.kind == "litter":
+				s.soil()
 
 
 func find(type: String) -> Chore:

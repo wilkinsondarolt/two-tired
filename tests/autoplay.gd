@@ -154,6 +154,13 @@ func _counter(game: Game, full: bool) -> Station:
 	return null
 
 
+func _dirty_box(game: Game) -> Station:
+	for s in game.stations:
+		if s.kind == "litter" and s.stock > 0:
+			return s
+	return null
+
+
 func _goal(game: Game, p: Parent) -> Node3D:
 	var chores := game.chores
 	var baby := game.baby
@@ -180,6 +187,8 @@ func _goal(game: Game, p: Parent) -> Node3D:
 			return game.station("bowl") if chores.active("cats") else game.station("cat_food")
 		Items.DIRTY_LAUNDRY:
 			return game.station("washer")
+		Items.LITTER:
+			return _dirty_box(game) if _dirty_box(game) else game.station("bin")
 		Items.CLEAN_LAUNDRY:
 			return game.station("wardrobe")
 	var other := game.partner(p)
@@ -211,6 +220,8 @@ func _goal(game: Game, p: Parent) -> Node3D:
 		options.append(game.station("cat_food"))
 	if game.station("hamper").stock > 0:
 		options.append(game.station("hamper"))
+	if _dirty_box(game):
+		options.append(_dirty_box(game))
 	options.append_array(game.messes)
 	if not alone and not game.cats.fight and p.stress > 30.0 and game.hug_wait <= 0.0 and other.held == Items.NONE and other.state == Parent.State.FREE and p.global_position.distance_to(other.global_position) < 3.0:
 		options.push_front(other)

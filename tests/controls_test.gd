@@ -85,10 +85,13 @@ func _run() -> void:
 	await _cat_fight(sam)
 	await _spoiled_bottle()
 	await _burnouts(sam, alex)
+	await _litter()
+	_facing_the_room()
 	await _solo()
 	await _breastfeeding()
 	await _lone_parent()
 	await _title_choices()
+	await _names()
 	await _gamepads()
 	print("CONTROLS ", "FAILED %d" % failures if failures else "ok")
 	get_tree().quit(1 if failures else 0)
@@ -207,6 +210,84 @@ func _burnouts(sam: Parent, alex: Parent) -> void:
 	await _shoot("collapsed")
 
 
+func _litter() -> void:
+	main.play()
+	var game: Game = main.game
+	game.cats._next_prowl = INF
+	var sam: Parent = game.parents[0]
+	var boxes := game.stations.filter(func(s: Station) -> bool: return s.kind == "litter")
+	_check("one litter box per cat", boxes.size() == 2)
+	_check("clean boxes need nothing", boxes[0].offer(sam) == null)
+	game.chores.add("litter")
+	await _wait(0.2)
+	await _shoot("litter")
+	_stand(sam, boxes[0], Vector3(0, 0, -1))
+	await _wait(0.1)
+	await _press(KEY_E)
+	await _wait(1.5)
+	_check("E scoops a box into a bag", sam.held == Items.LITTER and boxes[0].stock == 0)
+	_stand(sam, game.station("bin"), Vector3(0, 0, 1))
+	await _wait(0.1)
+	await _press(KEY_E)
+	_check("one box isn't enough", sam.held == Items.NONE and game.chores.active("litter"))
+	_stand(sam, boxes[1], Vector3(0, 0, -1))
+	await _wait(0.1)
+	await _press(KEY_E)
+	await _wait(1.5)
+	_stand(sam, game.station("bin"), Vector3(0, 0, 1))
+	await _wait(0.1)
+	await _press(KEY_E)
+	_check("both boxes in the bin finish the chore", not game.chores.active("litter") and game.score > 0)
+
+
+func _facing_the_room() -> void:
+	var stuck: Array = main.game.stations.filter(func(s: Station) -> bool:
+		return s.kind != "bed" and not House.is_floor(House.to_cell(s.position) + s.edge()))
+	_check("no furniture faces a wall", stuck.is_empty())
+
+
+func _names() -> void:
+	main.choice = NightSetup.new()
+	main._to_title()
+	await _wait(0.2)
+	# Up to the names row, then left to the first parent.
+	for i in 3:
+		await _press(KEY_UP)
+	for i in 3:
+		await _press(KEY_LEFT)
+	var field := get_viewport().gui_get_focus_owner() as LineEdit
+	_check("the name fields are reachable by keyboard", field == main._name_fields[0])
+	await _press(KEY_ENTER)
+	field.select_all()
+	for letter in "Mimi":
+		var event := InputEventKey.new()
+		event.keycode = OS.find_keycode_from_string(letter.to_upper())
+		event.physical_keycode = event.keycode
+		event.unicode = letter.unicode_at(0)
+		event.pressed = true
+		Input.parse_input_event(event)
+		await _wait(0.05)
+		event = event.duplicate()
+		event.pressed = false
+		Input.parse_input_event(event)
+	_check("typing renames a parent", main.choice.parent_name(0) == "Mimi" and main._key_owners[0].text == "Mimi")
+	_check("typing M doesn't mute", not AudioServer.is_bus_mute(0))
+	await _press(KEY_ENTER)
+	main._name_fields[2].text = "Wwwwwwwwww"
+	main._name_fields[2].text_changed.emit("Wwwwwwwwww")
+	main._name_fields[1].text = ""
+	main._name_fields[1].text_changed.emit("")
+	await _shoot("names")
+	main.play()
+	_check("the night uses the names", main.game.parents[0].pname == "Mimi" and main.game.cats._list[0].cname == "Wwwwwwwwww")
+	_check("a blank one keeps the usual name", main.game.parents[1].pname == "Alex")
+	main.game.parents[1].pname = "Wwwwwwwwww"
+	main.game.parents[1].stress = 50.0
+	await _wait(0.1)
+	await _shoot("names_hud")
+	main.choice = NightSetup.new()
+
+
 func _solo() -> void:
 	main.choice.one_player = true
 	main.play()
@@ -273,7 +354,8 @@ func _lone_parent() -> void:
 func _title_choices() -> void:
 	main._to_title()
 	await _wait(0.2)
-	# Up from Start: feeding, players, family.
+	# Up from Start: feeding, players, names, family.
+	await _press(KEY_UP)
 	await _press(KEY_UP)
 	await _press(KEY_UP)
 	await _press(KEY_UP)

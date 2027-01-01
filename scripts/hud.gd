@@ -81,7 +81,7 @@ func _draw_machines() -> void:
 			_tag(spot - Vector2(0, 20), "Ready", GREEN if s.danger() < 0.5 else RED)
 		elif s.kind == "washer" and s.item == Items.CLEAN_LAUNDRY:
 			_tag(_at(s.global_position, 1.5), "Done", GREEN)
-		elif s.kind == "hamper" and s.stock > 0 or s.kind == "bowl" and game.chores.active("cats"):
+		elif s.kind in ["hamper", "litter"] and s.stock > 0 or s.kind == "bowl" and game.chores.active("cats"):
 			_tag(_at(s.global_position, 1.1), "!", AMBER)
 
 
@@ -166,7 +166,7 @@ func _draw_chores() -> void:
 	var card := Vector2(188, 78)
 	var gap := 8.0
 	var total := game.chores.list.size() * (card.x + gap) - gap
-	# Keep clear of the score and the clock when all five cards are up.
+	# Keep clear of the score and the clock when all the cards are up.
 	var fit := minf(1.0, (size.x - 300.0) / maxf(total, 1.0))
 	draw_set_transform(Vector2((size.x - total * fit) * 0.5, 12), 0.0, Vector2(fit, fit))
 	for i in game.chores.list.size():
@@ -223,7 +223,6 @@ func _draw_card(p: Parent) -> void:
 		draw_texture_rect(icons.of(p.held), Rect2(rect.position + Vector2(13, 11), Vector2(36, 36)), false)
 	else:
 		_text(rect.position + Vector2(31, 37), p.pname[0], 22, Color.WHITE, true, _bold)
-	_text(rect.position + Vector2(60, 24), p.pname, 17, PAPER, false, _bold)
 	var mood := "Fine, really"
 	if p.state == Parent.State.BURNED_OUT:
 		mood = "Burned out"
@@ -233,6 +232,9 @@ func _draw_card(p: Parent) -> void:
 		mood = "Needs a rest!"
 	elif p.stress > 45.0:
 		mood = "Getting stressed"
+	var room := wide - 14 - _width(mood, 14) - 60 - 8
+	var name_size := mini(17, int(17 * room / _width(p.pname, 17, _bold)))
+	_text(rect.position + Vector2(60, 24), p.pname, name_size, PAPER, false, _bold)
 	_text(rect.position + Vector2(wide - 14 - _width(mood, 14), 23), mood, 14, RED.lightened(0.25) if p.stress > Parent.FRAZZLED else Color("b5a9c0"))
 	var track := Rect2(rect.position + Vector2(60, 34), Vector2(wide - 74, 12))
 	_panel(track, Color("574b63"), 6)

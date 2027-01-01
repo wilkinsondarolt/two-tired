@@ -12,6 +12,7 @@ const PROWL_GAP := Vector2(13.0, 22.0)
 const PROWL_RETRY := 4.0
 ## Enough loose things on the floor for the cats to leave the rest alone.
 const MAX_DROPPED := 2
+const FURS: Array[Color] = [Color("f0954a"), Color("5a5468")]
 
 var game: Game
 var fight: Fight
@@ -25,8 +26,8 @@ var _next_prowl := FIRST_PROWL
 
 func setup(p_game: Game) -> void:
 	game = p_game
-	_add("Mango", Color("f0954a"), Color("fff0d9"), House.CAT_STARTS[0])
-	_add("Pixel", Color("5a5468"), Color("e8e4ee"), House.CAT_STARTS[1])
+	_add(game.night_setup.cat_name(0), FURS[0], Color("fff0d9"), House.CAT_STARTS[0])
+	_add(game.night_setup.cat_name(1), FURS[1], Color("e8e4ee"), House.CAT_STARTS[1])
 
 
 func _add(cname: String, fur: Color, belly: Color, cell: Vector2i) -> void:

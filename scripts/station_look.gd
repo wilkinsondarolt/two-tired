@@ -76,6 +76,16 @@ static func build(s: Station) -> void:
 			for x: float in [-0.2, 0.2]:
 				Props.tube(s, 0.15, 0.12, Vector3(x, 0.1, 0), Color("f2758a"), 0.18)
 				s._props.append(Props.ball(s, 0.15, Vector3(x, 0.15, 0), Color("8a5a34"), Vector3(1, 0.4, 1)))
+		"litter":
+			Props.box(s, Vector3(0.84, 0.1, 0.72), Vector3(0, 0.06, 0), Color("8a6fb0"), 0.04)
+			Props.box(s, Vector3(0.74, 0.1, 0.62), Vector3(0, 0.1, 0), Color("e6d9bd"), 0.03)
+			# Low at the front, so the cat can step in.
+			Props.box(s, Vector3(0.84, 0.34, 0.07), Vector3(0, 0.18, -0.34), Color("8a6fb0"), 0.03)
+			Props.box(s, Vector3(0.84, 0.14, 0.07), Vector3(0, 0.1, 0.34), Color("8a6fb0"), 0.03)
+			for x: float in [-0.4, 0.4]:
+				Props.box(s, Vector3(0.07, 0.28, 0.74), Vector3(x, 0.15, 0), Color("8a6fb0"), 0.03)
+			for spot: Vector2 in [Vector2(-0.2, -0.08), Vector2(0.14, -0.14), Vector2(0.02, 0.12), Vector2(0.24, 0.1)]:
+				s._props.append(Props.ball(s, 0.075, Vector3(spot.x, 0.17, spot.y), Color("7d5a32"), Vector3(1.3, 0.8, 0.9)))
 		"bin":
 			Props.tube(s, 0.27, 0.62, Vector3(0, 0.31, 0), Color("7d8794"), 0.32)
 			Props.tube(s, 0.34, 0.07, Vector3(0, 0.65, 0), Color("59626e"))

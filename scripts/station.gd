@@ -22,6 +22,7 @@ var timer := 0.0
 
 var _item_node: Node3D
 var _props: Array[Node3D] = []
+var _front := Vector2i.DOWN
 var _drum: Node3D
 var _light: MeshInstance3D
 var _pushed: Node3D
@@ -37,6 +38,10 @@ func setup(p_game: Game, p_kind: String, cells: Array[Vector2i]) -> void:
 	position = middle / cells.size()
 	if kind == "rack":
 		stock = BOTTLES
+	# The bed lies along its wall; everything else turns to face the room.
+	if kind != "bed":
+		_front = House.front(cells[0])
+	rotation.y = atan2(_front.x, _front.y)
 	StationLook.build(self)
 	_refresh()
 
@@ -102,6 +107,8 @@ func offer(p: Parent) -> Offer:
 			if p.held == Items.DIAPER:
 				return Offer.yes("Put it back", p.hold.bind(Items.NONE))
 		"bin":
+			if p.held == Items.LITTER:
+				return Offer.yes("Throw it away", _bin_litter.bind(p))
 			if p.held in [Items.DIAPER, Items.DIRTY_DIAPER, Items.CAT_FOOD]:
 				return Offer.yes("Throw it away", p.hold.bind(Items.NONE))
 		"cat_food":
@@ -118,6 +125,12 @@ func offer(p: Parent) -> Offer:
 		"hamper":
 			if stock > 0 and p.held == Items.NONE:
 				return Offer.yes("Take the laundry", _take_laundry.bind(p))
+		"litter":
+			if stock == 0:
+				return null
+			if p.held in [Items.NONE, Items.LITTER]:
+				return Offer.yes("Scoop the litter", _scoop.bind(p), 1.2)
+			return Offer.no("Hands full")
 		"washer":
 			if p.held == Items.DIRTY_LAUNDRY and item == Items.NONE:
 				return Offer.yes("Start a wash", _put.bind(p))
@@ -214,6 +227,22 @@ func _feed_cats(p: Parent) -> void:
 	game.chores.complete("cats", p)
 
 
+func _scoop(p: Parent) -> void:
+	_change_stock(p, -1, Items.LITTER)
+
+
+## The chore is done once both boxes are clean and every bag is in a bin.
+func _bin_litter(p: Parent) -> void:
+	p.hold(Items.NONE)
+	if not game.litter_left():
+		game.chores.complete("litter", p)
+
+
+func soil() -> void:
+	stock = 1
+	_refresh()
+
+
 func add_laundry() -> void:
 	stock = 1
 	_refresh()
@@ -240,13 +269,9 @@ func loose() -> int:
 	return Items.NONE
 
 
-## The side a cat climbs up from and pushes things off: a floor cell, the
-## front one if there is one.
+## The side it faces, where a cat climbs up and pushes things off.
 func edge() -> Vector2i:
-	for side: Vector2i in [Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]:
-		if House.is_floor(House.to_cell(position) + side):
-			return side
-	return Vector2i.ZERO
+	return _front
 
 
 func _loose_node() -> Node3D:
@@ -262,7 +287,7 @@ func push(t: float) -> void:
 		_pushed = node
 		_pushed_from = node.position if node else Vector3.ZERO
 	if node:
-		node.position = _pushed_from + Vector3(edge().x, 0, edge().y) * 0.34 * t
+		node.position = _pushed_from + Vector3(0, 0, 0.34 * t)
 
 
 func stop_pushing() -> void:
@@ -303,6 +328,9 @@ func _refresh() -> void:
 	if kind in ["rack", "hamper"]:
 		for i in _props.size():
 			_props[i].visible = i < stock
+	elif kind == "litter":
+		for node in _props:
+			node.visible = stock > 0
 
 
 func item_spot() -> Vector3:
