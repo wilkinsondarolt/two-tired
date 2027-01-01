@@ -40,7 +40,7 @@ func _physics_process(delta: float) -> void:
 	position = _from.lerp(_to, t)
 	position.y = lerpf(_from.y, 0.0, t * t) + sin(t * PI) * 0.25
 	_model.rotation.x = t * TAU
-	if t >= 1.0:
+	if t >= 1.0 and not game.puppet:
 		_land()
 
 
@@ -53,7 +53,14 @@ func _land() -> void:
 		game.add_mess(_to, item)
 		queue_free()
 		return
-	item = AFTER_FALL.get(item, item)
+	settle(AFTER_FALL.get(item, item))
+
+
+## Lies on the floor as whatever the fall made of it.
+func settle(as_item: int) -> void:
+	landed = true
+	position = _to
+	item = as_item
 	_model.queue_free()
 	_model = Items.build(item)
 	if Items.is_bottle(item):

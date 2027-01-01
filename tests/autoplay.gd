@@ -4,6 +4,7 @@ extends Node
 ##   godot --headless --fixed-fps 60 --path . -- --autoplay
 ##
 ## Options: --seed=N, --solo (one bot switching parents),
+## --online=host prints a room code, and --online=CODE joins it: one bot on each side (see tests/online.sh).
 ## --family=N (index in NightSetup.FAMILIES), --breastfeed, --both (bottles too), --lazy (bots never rest), --idle (bots do nothing),
 ## --shots=DIR (save a PNG every 20 s of play; needs a window).
 
@@ -41,8 +42,39 @@ func _ready() -> void:
 		main.choice.feeding = NightSetup.Feeding.BREAST
 	elif OS.get_cmdline_user_args().has("--both"):
 		main.choice.feeding = NightSetup.Feeding.BOTH
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--online=host":
+			main.choice.online = true
+			main.online.room_opened.connect(func(code: String) -> void: print("ROOM ", code))
+			main.online.partner_joined.connect(_start)
+			main.online.host()
+			return
+		elif arg.begins_with("--online="):
+			main.online.failed.connect(func(why: String) -> void:
+				print("FAILED ", why)
+				get_tree().quit(1))
+			main.online.told.connect(_overhear)
+			main.online.join(arg.trim_prefix("--online="))
+			return
+	_start()
+
+
+func _start() -> void:
+	# An online night runs on the real clock, so it is sped up instead.
+	if main.choice.online:
+		Engine.time_scale = 4.0
+		Engine.physics_ticks_per_second = 240
 	main.play()
 	main.game.finished.connect(_report)
+
+
+## Online guests: play along, and report when the host says it's over.
+func _overhear(kind: String, data: Variant) -> void:
+	if kind == "start":
+		Engine.time_scale = 4.0
+		Engine.physics_ticks_per_second = 240
+	elif kind == "over":
+		_report(data[0])
 
 
 func _report(result: Dictionary) -> void:
@@ -71,7 +103,11 @@ func _physics_process(delta: float) -> void:
 	for p in game.parents:
 		p.move = Vector2.ZERO
 		p.tap_interact = false
-		if not idle and (not game.solo or game.active == p.index):
+		if p.driven:
+			p.move = game.far_hands.get("move", Vector2.ZERO)
+			p.tap_interact = game.far_hands.get("use", false)
+			game.far_hands.merge({"use": false}, true)
+		elif not idle and game.plays(p):
 			_drive(game, p, delta)
 
 
@@ -97,7 +133,8 @@ func _watch(game: Game) -> void:
 		if not _seen.has(thing.get_instance_id()):
 			_seen[thing.get_instance_id()] = true
 			_log.knocked += 1
-	if bottles != Station.BOTTLES:
+	# A guest hears about hands and counters a moment apart.
+	if bottles != Station.BOTTLES and not game.puppet:
 		push_error("%d bottles at %.1f s" % [bottles, game.elapsed])
 
 

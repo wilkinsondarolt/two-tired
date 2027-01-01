@@ -57,7 +57,7 @@ func _physics_process(delta: float) -> void:
 		timer += delta
 		if _drum:
 			_drum.rotation.z += delta * 9.0
-		if timer >= WASH_TIME:
+		if timer >= WASH_TIME and not game.puppet:
 			_set_item(Items.CLEAN_LAUNDRY)
 			game.sfx.play("ding")
 
@@ -69,6 +69,8 @@ func sway() -> float:
 
 func _run_warmer(delta: float) -> void:
 	timer += delta
+	if game.puppet:
+		return
 	if item == Items.COLD_BOTTLE and timer >= WARM_TIME:
 		_set_item(Items.WARM_BOTTLE)
 		game.sfx.play("ding")

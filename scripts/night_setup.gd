@@ -20,6 +20,8 @@ const SAVE := "user://names.cfg"
 var family := 0
 ## One player looking after both parents, switching between them.
 var one_player := false
+## Each player on a screen of their own.
+var online := false
 var feeding := Feeding.FORMULA
 ## What was typed on the title; a blank one means the usual name.
 var parent_names: Array[String] = PARENT_NAMES.duplicate()
@@ -69,6 +71,25 @@ func load_family() -> void:
 		cat_looks[i] = Looks.cleaned(file.get_value("cat_looks", str(i), {}), true)
 
 
+## The family as plain data, for the other player's game.
+func packed() -> Dictionary:
+	return {"family": family, "feeding": feeding, "parents": parent_names, "cats": cat_names,
+		"parent_looks": parent_looks, "cat_looks": cat_looks}
+
+
+static func unpacked(from: Dictionary) -> NightSetup:
+	var night := NightSetup.new()
+	night.online = true
+	night.family = clampi(int(from.get("family", 0)), 0, FAMILIES.size() - 1)
+	night.feeding = clampi(int(from.get("feeding", 0)), 0, Feeding.size() - 1) as Feeding
+	for i in 2:
+		night.parent_names[i] = str(from.parents[i]).left(NAME_LENGTH)
+		night.cat_names[i] = str(from.cats[i]).left(NAME_LENGTH)
+		night.parent_looks[i] = Looks.cleaned(from.parent_looks[i], false)
+		night.cat_looks[i] = Looks.cleaned(from.cat_looks[i], true)
+	return night
+
+
 func parents() -> Array:
 	return FAMILIES[family].parents
 
@@ -86,7 +107,11 @@ func nurses(i: int) -> bool:
 
 
 func switches() -> bool:
-	return one_player and not is_lone()
+	return one_player and not is_lone() and not plays_online()
+
+
+func plays_online() -> bool:
+	return online and not is_lone()
 
 
 func breastfeeds() -> bool:

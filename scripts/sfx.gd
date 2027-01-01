@@ -2,6 +2,8 @@ class_name Sfx
 extends Node
 ## Every sound is synthesised at startup, so the project ships no audio files.
 
+signal played(clip: String)
+
 const RATE := 22050
 const LULLABY: Array = [
 	[64, 1], [64, 1], [67, 2], [64, 1], [64, 1], [67, 2],
@@ -42,6 +44,7 @@ func _ready() -> void:
 
 
 func play(clip: String) -> void:
+	played.emit(clip)
 	for voice in _voices:
 		if not voice.playing:
 			voice.stream = _clips[clip]

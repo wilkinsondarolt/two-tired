@@ -106,6 +106,8 @@ func _run() -> void:
 	await _names()
 	await _looks()
 	await _gamepads()
+	await _touch()
+	await _online()
 	_finish()
 
 
@@ -557,6 +559,160 @@ func _title_choices() -> void:
 	main._show_title()
 	await _wait(0.2)
 	await _shoot("title_moms")
+
+
+func _touch() -> void:
+	Controls.pretend_pads = []
+	main.choice = NightSetup.new()
+	main.choice.one_player = true
+	Touch.choose(true)
+	main._to_title()
+	await _wait(0.3)
+	_check("touch hides the key list", main._key_owners.is_empty())
+	var view := get_viewport().get_visible_rect().size
+	_check("and the title still fits", main._screen.get_child(0).get_child(0).size.y <= view.y)
+	await _shoot("touch_title")
+	main._show_looks()
+	await _wait(0.3)
+	_check("so does Customize", main._screen.get_child(0).get_child(0).size.y <= get_viewport().get_visible_rect().size.y)
+	await _shoot("touch_looks")
+	main.play()
+	var game: Game = main.game
+	game.cats._next_prowl = INF
+	await _wait(0.2)
+	var pad: Touch = main.find_children("*", "Touch", true, false)[0]
+	var sam: Parent = game.parents[0]
+	var from := sam.position
+	_finger(pad, 0, Vector2(150, pad.size.y - 150), true)
+	_drag(pad, 0, Vector2(80, pad.size.y - 150))
+	await _wait(0.4)
+	_check("the thumb stick walks", sam.position.x < from.x - 0.8 and absf(sam.position.z - from.z) < 0.1)
+	await _shoot("touch_night")
+	var spot: Dictionary = {}
+	for entry: Dictionary in pad._buttons():
+		spot[entry.name] = entry.at
+	_finger(pad, 1, spot.dash, true)
+	await _wait(0.1)
+	_check("dash works while walking", sam._dash_wait > 0.0)
+	_finger(pad, 1, spot.dash, false)
+	_finger(pad, 0, Vector2(80, pad.size.y - 150), false)
+	await _wait(0.2)
+	from = sam.position
+	await _wait(0.2)
+	_check("letting go stops", sam.position.distance_to(from) < 0.01)
+	_stand(sam, game.station("crib"), Vector3(0, 0, 1))
+	await _wait(0.1)
+	_finger(pad, 0, spot.use, true)
+	await _wait(0.3)
+	_finger(pad, 0, spot.use, false)
+	_check("Use picks up the baby once", sam.held == Items.BABY)
+	_finger(pad, 0, spot.swap, true)
+	_finger(pad, 0, spot.swap, false)
+	await _wait(0.1)
+	_check("Switch changes parent", game.active == 1)
+	_finger(pad, 0, spot.pause, true)
+	await _wait(0.1)
+	_check("and pause pauses", main._paused)
+	_finger(pad, 0, spot.pause, false)
+	Touch.choose(false)
+	main._to_title()
+	await _wait(0.2)
+	_check("without touch everything is its usual size", get_window().content_scale_factor == 1.0)
+
+
+func _finger(pad: Touch, index: int, at: Vector2, down: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = index
+	event.position = pad.get_global_transform_with_canvas() * at
+	event.pressed = down
+	pad._input(event)
+
+
+func _drag(pad: Touch, index: int, at: Vector2) -> void:
+	var event := InputEventScreenDrag.new()
+	event.index = index
+	event.position = pad.get_global_transform_with_canvas() * at
+	pad._input(event)
+
+
+## The rules of an online night, without a relay; tests/online.sh has the rest.
+func _online() -> void:
+	main.choice = NightSetup.new()
+	main.choice.parent_names[1] = "Kim"
+	main.choice.online = true
+	main._to_title()
+	await _wait(0.1)
+	_check("the title offers online play", main._start.text == "Play online" and "Kim" in main._hint.text)
+	main._show_online("Something went wrong.")
+	await _shoot("online")
+	main._show_join()
+	await _press(KEY_4)
+	await _press(KEY_2)
+	_check("the code can be typed", main._code_label.text == "4 2 - - -")
+	await _press(KEY_BACKSPACE)
+	_check("and corrected", main._code_label.text == "4 - - - -")
+	await _shoot("online_join")
+	main.online.hosting = true
+	main.online.code = "48213"
+	main._show_room()
+	await _shoot("online_room")
+	main.online.together = true
+	main._on_partner_joined()
+	await _wait(0.1)
+	await _shoot("online_ready")
+	await _press(KEY_ENTER)
+	var game: Game = main.game
+	_check("the host starts as the first parent", game.running and game.seat == 0 and not game.solo)
+	game.cats._next_prowl = INF
+	var sam: Parent = game.parents[0]
+	var kim: Parent = game.parents[1]
+	var from := sam.position
+	_key(KEY_LEFT, true)
+	await _wait(0.4)
+	_key(KEY_LEFT, false)
+	_check("every key drives the host's parent", sam.position.x < from.x - 0.8)
+	var crib := game.station("crib")
+	_stand(sam, game.station("bed"), Vector3(3, 0, 0))
+	main._on_told("hands", [kim.moves, crib.position + Vector3(0, 0, 1), PI, Vector2.ZERO, true])
+	await _wait(0.1)
+	_check("the guest's presses count where the guest stands", kim.held == Items.BABY)
+	main._on_told("hands", [kim.moves + 5, Vector3.ZERO, 0.0, Vector2.ZERO, false])
+	main._on_told("hands", ["nonsense"])
+	await _wait(0.1)
+	_check("old news and nonsense are ignored", kim.position.distance_to(Vector3.ZERO) > 2.0)
+
+	game.chores.add("laundry")
+	game.add_mess(Vector3(1, 0, 1))
+	game.station("warmer")._set_item(Items.COLD_BOTTLE)
+	game.drop(Items.DIAPER, Vector3(0, 1, 0), game.station("diapers"))
+	await _wait(0.6)
+	var copy := Game.new()
+	copy.setup(NightSetup.unpacked(bytes_to_var(var_to_bytes(main.choice.packed()))), main.sfx)
+	add_child(copy)
+	copy.seat_online(1, true)
+	copy.running = true
+	var there := Mirror.new(copy)
+	var here := Mirror.new(game)
+	there.apply(bytes_to_var(var_to_bytes(here.pack())))
+	_check("the guest sees the same night", copy.parents[1].held == Items.BABY and copy.baby.place == copy.parents[1]
+		and copy.station("warmer").item == Items.COLD_BOTTLE and copy.messes.size() == game.messes.size()
+		and copy.dropped.size() == 1 and copy.dropped[0].landed and copy.chores.active("laundry")
+		and copy.parents[1].pname == "Kim")
+	_check("and nothing is sent twice", here.pack()[7] == [])
+	copy.free()
+	game.camera.make_current()
+
+	main._on_partner_left()
+	_check("when the guest leaves, the host gets both", main._paused and game.solo and game.seat == -1 and not kim.driven)
+	await _shoot("online_left")
+	main._on_partner_joined()
+	_check("and hands one back when they return", game.seat == 0 and not game.solo and kim.driven)
+	main._keep_going()
+	await _wait(Online.VERSION + 2.0)
+	_check("silence is explained", "Kim" in game.hud.notice)
+	main.online.together = false
+	main._to_title()
+	main.choice = NightSetup.new()
 
 
 func _gamepads() -> void:

@@ -42,6 +42,6 @@ func _physics_process(delta: float) -> void:
 		_bits[i].position = Vector3(cos(a) * 0.58, 0.45 + sin(_time * 13.0 + i * 1.7) * 0.32, sin(a) * 0.58)
 		_bits[i].rotation = Vector3(a, a * 2.0, 0)
 	_until_break -= delta
-	if _until_break <= 0.0:
+	if _until_break <= 0.0 and not game.puppet:
 		_until_break = Cats.BREAKS_AFTER
 		game.break_something(position)

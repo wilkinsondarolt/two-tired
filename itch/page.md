@@ -10,7 +10,7 @@
 - **Release status:** Released
 - **Pricing:** $0 or donate, default suggested amount
 - **Upload:** `build/two-tired-web.zip`, ticked as "This file will be played in the browser". The Windows, macOS and Linux zips are optional downloads.
-- **Embed:** Embed in page, manual size 960 × 540, with only the fullscreen button ticked. The game asks for fullscreen itself when the night starts, so "Click to launch in fullscreen" isn't needed; the button is the way back in after Esc leaves it. Leave "Mobile friendly" off, the game needs a keyboard or gamepad.
+- **Embed:** Embed in page, manual size 960 × 540, with only the fullscreen button ticked. The game asks for fullscreen itself when the night starts, so "Click to launch in fullscreen" isn't needed; the button is the way back in after Esc leaves it. Tick "Mobile friendly" with landscape orientation: phones get touch controls.
 - **Genre:** Action
 - **Tags:** Co-op, Cats, Funny, Casual, 3D, Cute, Family
 - **App store links, custom noun:** blank
@@ -19,8 +19,8 @@
 
 Metadata tab, after saving:
 
-- **Players:** 1 to 2, local multiplayer
-- **Inputs:** Keyboard, Gamepad (any)
+- **Players:** 1 to 2, local and online multiplayer
+- **Inputs:** Keyboard, Gamepad (any), Touchscreen
 - **Average session:** A few minutes
 - **Language:** English
 
@@ -49,7 +49,7 @@ Paste into the editor's HTML view.
 ```html
 <p><strong>One newborn. Two cats. Eight hours until morning.</strong></p>
 <p>It's ten at night and the baby is finally asleep. It won't last.</p>
-<p>Two Tired is a couch co-op game about getting through one night together: warm the bottle, change the diaper, do the laundry, scoop the litter, and stop the cats from wrecking the kitchen. Somewhere in there, try to sit down.</p>
+<p>Two Tired is a co-op game for the couch or online, about getting through one night together: warm the bottle, change the diaper, do the laundry, scoop the litter, and stop the cats from wrecking the kitchen. Somewhere in there, try to sit down.</p>
 <p>A night takes four minutes.</p>
 
 <h2>What you're up against</h2>
@@ -63,7 +63,7 @@ Paste into the editor's HTML view.
 <ul>
 <li>Play as mom and dad, two moms, two dads, or a solo parent for the hard mode</li>
 <li>Choose formula, breastfeeding or both, which play differently</li>
-<li>Share one screen with a friend, or play alone and switch between both parents</li>
+<li>Share one screen with a friend, play online with a room code, or play alone and switch between both parents</li>
 <li>Name the parents and the cats after your own, and change how they look</li>
 </ul>
 
@@ -72,6 +72,7 @@ Paste into the editor's HTML view.
 <li><strong>Parent 1:</strong> WASD to move, E or Space to use, Q to dash</li>
 <li><strong>Parent 2:</strong> Arrows to move, Enter to use, Shift to dash</li>
 <li><strong>Gamepad:</strong> Stick or D-pad to move, A to use, B, X or RB to dash</li>
+<li><strong>Phone:</strong> Left thumb to move, buttons to use and dash. Hold it sideways</li>
 <li><strong>Playing both parents alone:</strong> Tab, Y or LB to switch</li>
 <li><strong>Esc, P or Start</strong> pauses, <strong>M</strong> mutes</li>
 </ul>

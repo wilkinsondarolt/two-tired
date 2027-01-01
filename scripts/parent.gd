@@ -27,6 +27,14 @@ var move := Vector2.ZERO
 var tap_interact := false
 var tap_dash := false
 
+## Online: somebody else's feet. `far_spot` and `far_angle` say where they are.
+var driven := false
+var far_spot := Vector3.ZERO
+var far_angle := 0.0
+## Counts the times the game itself put this parent somewhere, so older news
+## about where they walked can be told apart.
+var moves := 0
+
 var state := State.FREE
 var held := Items.NONE
 var stress := 10.0
@@ -133,11 +141,17 @@ func _physics_process(delta: float) -> void:
 	if not game.running:
 		return
 	_dash_wait = maxf(0.0, _dash_wait - delta)
+	if game.puppet:
+		_mirror(delta)
+		return
 	if move.length() < 0.2:
 		_stick_released = true
 	match state:
 		State.FREE:
-			_walk(delta)
+			if driven:
+				_follow(delta)
+			else:
+				_walk(delta)
 			_pick_target()
 			if tap_interact:
 				_interact()
@@ -152,6 +166,44 @@ func _physics_process(delta: float) -> void:
 	if state != State.BURNED_OUT:
 		_feel(delta)
 	_animate(delta)
+
+
+## Online guests: the host decides what happens to everybody; only my own
+## steps and the prompt in front of me are worked out here.
+func _mirror(delta: float) -> void:
+	target = null
+	target_offer = null
+	match state:
+		State.FREE:
+			if driven:
+				_follow(delta)
+			else:
+				_walk(delta)
+				_pick_target()
+		State.WORKING:
+			work_left = maxf(0.0, work_left - delta)
+			if driven:
+				_follow(delta)
+		State.RESTING:
+			_busy_time += delta
+			care_time += delta
+		State.BURNED_OUT:
+			_burnout_left -= delta
+	_animate(delta)
+
+
+func _follow(delta: float) -> void:
+	var before := position
+	position = far_spot if position.distance_to(far_spot) > 2.0 else position.lerp(far_spot, 1.0 - exp(-delta * 18.0))
+	velocity = (position - before) / delta
+	_facing = Vector3(sin(far_angle), 0, cos(far_angle))
+	_steps += velocity.length() * delta * 2.4
+
+
+func jump_to_far() -> void:
+	position = far_spot
+	_facing = Vector3(sin(far_angle), 0, cos(far_angle))
+	velocity = Vector3.ZERO
 
 
 func _walk(delta: float) -> void:
@@ -270,6 +322,7 @@ func rest_at(station: Station) -> void:
 	care = ""
 	care_time = 0.0
 	_stand_spot = global_position
+	moves += 1
 	_shape.disabled = true
 	global_position = seat.global_position
 	_facing = Vector3(seat.edge().x, 0, seat.edge().y)
@@ -333,6 +386,8 @@ func _get_up() -> void:
 	seat = null
 	_shape.disabled = false
 	global_position = _stand_spot
+	far_spot = _stand_spot
+	moves += 1
 	state = State.FREE
 
 
@@ -351,6 +406,8 @@ func _burn_out() -> void:
 		_stop_work()
 	elif state == State.RESTING:
 		_get_up()
+	moves += 1
+	far_spot = position
 	state = State.BURNED_OUT
 	_shape.disabled = true
 	target = null

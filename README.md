@@ -8,7 +8,7 @@ Made with Godot 4.8. The models and sounds are generated in code, so there are n
 
 - **Family:** mom and dad, two moms, two dads, solo mom or solo dad.
 - **Names and looks:** rename the parents and the cats on the title screen, and change how they look under Customize. The game remembers them.
-- **Players:** two, or one player switching between both parents.
+- **Players:** two on one screen, one player switching between both parents, or two online.
 - **Feeding:** formula takes a few steps in the kitchen and anyone can do it. Breastfeeding needs no bottles, but a parent who can breastfeed has to carry the baby to a seat (rocking chair, sofa or bed) and stay there for 10 seconds. Both leaves the two open: make a bottle or sit down to breastfeed, whichever suits the moment. Who can breastfeed is up to you: set it for each parent under Customize.
 - **Solo parent is the hard mode:** nobody to hug or take over, stress climbs 25% faster, the star goals stay those of two parents, and the second burnout ends the night.
 
@@ -28,6 +28,8 @@ Or open the folder in Godot and press F5.
 - **Two players:** one gamepad plays Alex; with two, each parent gets one. Press Y on the title screen to swap who they play.
 - **Solo parent:** every key set and gamepad drives the one parent.
 - **One player:** Tab (Y or LB on a gamepad) switches parent. The one you leave keeps working or resting.
+- **Online:** one player makes a room and the other joins with its five-digit code, from any mix of browser, phone and desktop. The one with the room picks the family and plays the first parent. Every key set and gamepad drives your own parent. If the other player drops out you get both parents, and they can come back with the same code.
+- **Touch:** phones get a thumb stick and buttons for Use, Dash, Switch and pause. Turn them on or off with the Touch button on the title screen. Hold the phone sideways.
 - Esc (Start on a gamepad) pauses, M mutes, F11 switches between full screen and a window.
 
 Tap Use once to start a longer job. It carries on by itself until you move.
@@ -61,6 +63,16 @@ Each card on the to-do list shows its next step in bold, and everything on a tim
 - Cat fights and how often the cats climb: `scripts/cats.gd`; how long they take to push something off: `scripts/cat.gd`
 - What each piece of furniture does: `offer()` in `scripts/station.gd`
 
+## Online play
+
+The host's game runs the night and the guest's shows it (`scripts/mirror.gd`); guests only walk their own parent themselves. Both talk through a small relay in `server/` that pairs rooms and passes messages along (`scripts/online.gd`). Raise `Online.VERSION` whenever those messages change.
+
+The relay runs on Fly.io as `two-tired-relay`, on one machine that sleeps when nobody is playing. Rooms live in its memory, so keep it at one machine, and a deploy ends the games in progress:
+
+    cd server && fly deploy --ha=false
+
+To run your own, `cd server && npm install && npm start`, then start the game with `-- --server=ws://127.0.0.1:8080`.
+
 ## Build
 
 Install the Godot export templates, then:
@@ -71,11 +83,13 @@ Install the Godot export templates, then:
     godot --headless --export-release macOS
     godot --headless --export-release Linux
 
-For itch.io, zip the contents of `build/web` (with `index.html` at the top of the zip) and tick "This file will be played in the browser".
+For itch.io, zip the contents of `build/web` (with `index.html` at the top of the zip) and tick "This file will be played in the browser". After uploading a new web build, open the game page in a browser once: itch.io only unpacks it then, and asking for its files earlier leaves a cached "not found" that breaks the game.
 
 ## Tests
 
     godot --headless --fixed-fps 60 --path . -- --controls_test
     godot --headless --fixed-fps 60 --path . -- --autoplay --seed=1
+    tests/online.sh
+    cd server && npm test
 
-The first sends key and gamepad presses and checks the result; `--only=looks,tracking` runs just those parts. The second has bots play a full night and prints the score; add `--family=N`, `--breastfeed`, `--both`, `--solo` (one player, switching), `--lazy` (never rest) or `--idle` to compare balance.
+The first sends key and gamepad presses and checks the result; `--only=looks,tracking` runs just those parts. The second has bots play a full night and prints the score; add `--family=N`, `--breastfeed`, `--both`, `--solo` (one player, switching), `--lazy` (never rest) or `--idle` to compare balance. The third plays a night between two copies of the game through a local relay, and the last tests the relay itself; both need `npm install` in `server/`.

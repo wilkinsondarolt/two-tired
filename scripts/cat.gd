@@ -20,6 +20,11 @@ var mood := Mood.ROAM
 ## The station this cat is after or standing on.
 var perch: Station
 
+## Online guests: where the host last saw it.
+var far_spot := Vector3.ZERO
+var far_angle := 0.0
+var walking := false
+
 var _path: Array[Vector3] = []
 var _speed := WALK
 var _pause := 1.0
@@ -93,7 +98,7 @@ func go_to(cell: Vector2i, running := false) -> void:
 
 
 func arrived() -> bool:
-	return _path.is_empty()
+	return not walking if game.puppet else _path.is_empty()
 
 
 func _physics_process(delta: float) -> void:
@@ -101,6 +106,9 @@ func _physics_process(delta: float) -> void:
 	if fighting or not game.running:
 		return
 	_mood_time += delta
+	if game.puppet:
+		_mirror(delta)
+		return
 	match mood:
 		Mood.ROAM, Mood.SNEAK:
 			_wander(delta)
@@ -108,6 +116,16 @@ func _physics_process(delta: float) -> void:
 			_jump()
 		Mood.PAW:
 			_paw()
+	_animate()
+
+
+func _mirror(delta: float) -> void:
+	position = far_spot if position.distance_to(far_spot) > 2.0 else position.lerp(far_spot, 1.0 - exp(-delta * 14.0))
+	_model.rotation.y = lerp_angle(_model.rotation.y, far_angle, minf(1.0, delta * 14.0))
+	if walking:
+		_steps += delta * _speed * 5.0
+	if mood == Mood.PAW and perch:
+		perch.push(paw_progress())
 	_animate()
 
 

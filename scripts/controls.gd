@@ -111,7 +111,8 @@ static func hush() -> void:
 
 
 static func read(game: Game) -> void:
-	var shared := game.solo or game.night_setup.is_lone()
+	# Everything in reach plays one parent, unless two people share the screen.
+	var shared := _shared(game)
 	var hands: Array[Dictionary] = [_keys("p1"), _keys("p2")]
 	for pad in pads():
 		var state := _pad(pad)
@@ -123,8 +124,14 @@ static func read(game: Game) -> void:
 			_merge(hands[0], state)
 		elif parent_of(pad) >= 0:
 			_merge(hands[parent_of(pad)], state)
+	_merge(hands[0], Touch.read())
 	if shared:
 		_merge(hands[0], hands[1])
+	if game.seat >= 0:
+		hands[1] = _idle().merged(game.far_hands, true)
+		game.far_hands.merge({"use": false}, true)
+		if game.seat == 1:
+			hands.reverse()
 	if game.solo:
 		if Input.is_action_just_pressed("swap") or hands[0].swap:
 			game.active = 1 - game.active
@@ -142,9 +149,13 @@ static func read(game: Game) -> void:
 ## Shakes the gamepads of one parent, or every gamepad when p is null.
 static func rumble(game: Game, p: Parent, strength: float, seconds: float) -> void:
 	for pad in pads():
-		var theirs := game.solo or game.night_setup.is_lone() or not p or parent_of(pad) == p.index
+		var theirs := not p or (game.plays(p) if _shared(game) else parent_of(pad) == p.index)
 		if theirs:
 			Input.start_joy_vibration(pad, strength, strength, seconds)
+
+
+static func _shared(game: Game) -> bool:
+	return game.solo or game.seat >= 0 or game.night_setup.is_lone()
 
 
 static func _idle() -> Dictionary:

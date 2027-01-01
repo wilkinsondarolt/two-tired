@@ -24,6 +24,12 @@ var night_setup: NightSetup
 ## One player switching between two parents.
 var solo := false
 var active := 0
+## Online: the parent played on this screen. -1 when everybody is right here.
+var seat := -1
+## Online guests only show the night; the rules run in the host's game.
+var puppet := false
+## Online hosts: what the other player is pressing.
+var far_hands := {}
 var running := false
 var clock := 0.0
 var elapsed := 0.0
@@ -88,6 +94,41 @@ func _ready() -> void:
 func start() -> void:
 	running = true
 	hud.visible = true
+
+
+## Seats the two players of an online night.
+func seat_online(p_seat: int, is_guest: bool) -> void:
+	solo = false
+	seat = p_seat
+	puppet = is_guest
+	far_hands = {}
+	for p in parents:
+		p.driven = p.index != seat
+		p.far_spot = p.position
+		p.far_angle = p.facing_angle()
+	# They can't push each other along over the line, so let them pass.
+	parents[0].add_collision_exception_with(parents[1])
+	parents[1].add_collision_exception_with(parents[0])
+
+
+## The other player is gone: carry on with both parents.
+func play_alone() -> void:
+	solo = true
+	active = seat
+	seat = -1
+	far_hands = {}
+	for p in parents:
+		p.driven = false
+		p.remove_collision_exception_with(partner(p))
+
+
+## The parent this screen's player has in hand; the first one if it has both.
+func mine() -> Parent:
+	return parents[seat if seat >= 0 else (active if solo else 0)]
+
+
+func plays(p: Parent) -> bool:
+	return p == mine() if solo or seat >= 0 else true
 
 
 func _add_parent(role: String) -> void:
@@ -184,7 +225,7 @@ func _physics_process(delta: float) -> void:
 	_set_daylight(night())
 	sfx.crying(baby.crying)
 	sfx.fighting(cats.fight != null)
-	if elapsed >= NIGHT:
+	if elapsed >= NIGHT and not puppet:
 		_finish(false)
 
 
@@ -358,3 +399,10 @@ func _finish(collapsed: bool) -> void:
 	if not collapsed:
 		stars = star_goals().filter(func(goal: int) -> bool: return score >= goal).size()
 	finished.emit({"score": score, "stars": stars, "collapsed": collapsed, "elapsed": elapsed})
+
+
+## Online guests: the host's night is over.
+func stop() -> void:
+	running = false
+	sfx.crying(false)
+	sfx.fighting(false)

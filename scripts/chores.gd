@@ -46,6 +46,10 @@ func info(type: String) -> Dictionary:
 func _physics_process(delta: float) -> void:
 	if not game.running:
 		return
+	if game.puppet:
+		for chore in list:
+			chore.left -= delta
+		return
 	_time += delta
 	if _opened < OPENING.size():
 		if _time >= OPENING[_opened][0]:

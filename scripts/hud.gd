@@ -3,6 +3,8 @@ extends Control
 ## Draws everything flat on top of the house: the to-do list, the clock, both
 ## stress bars, and the prompts and bubbles that float over people and things.
 
+signal popped(pos: Vector3, text: String, color: Color)
+
 ## Lowest edge of the to-do cards, plus room for a line of text.
 const BELOW_CARDS := 116.0
 
@@ -16,6 +18,8 @@ const PINK := Color("f2758a")
 
 var game: Game
 var icons: Icons
+## A line across the middle, such as "Waiting for Sam".
+var notice := ""
 
 var _popups: Array[Dictionary] = []
 var _boxes := {}
@@ -34,6 +38,7 @@ func _ready() -> void:
 
 
 func popup(pos: Vector3, text: String, color: Color) -> void:
+	popped.emit(pos, text, color)
 	# Stack messages that start at the same spot instead of overprinting them.
 	var lift := 0.0
 	for other in _popups:
@@ -62,7 +67,9 @@ func _draw() -> void:
 	_draw_hug()
 	for p in game.parents:
 		_draw_card(p)
-	if game.solo:
+	if notice:
+		_tag(size * 0.5, notice, INK)
+	if game.solo and not Touch.on:
 		_text(Vector2(size.x * 0.5, size.y - 16), "%s: switch parent" % ("Y" if Controls.pad_in_use else "Tab"), 16, Color(1, 1, 1, 0.75), true)
 
 
@@ -121,7 +128,7 @@ func _draw_baby() -> void:
 
 
 func _draw_parent(p: Parent) -> void:
-	var mine := not game.solo or game.active == p.index
+	var mine := game.plays(p)
 	var pos := p.global_position
 	if game.solo and mine:
 		var top := _at(pos, 2.0)
@@ -248,15 +255,19 @@ func _draw_clock() -> void:
 func _draw_hug() -> void:
 	if game.hug_wait <= 0.0:
 		return
-	var spot := Vector2(size.x * 0.5, size.y - 46)
+	# Touch moves the cards to the middle, out from under the thumbs.
+	var spot := Vector2(size.x * 0.5, size.y - (92 if Touch.on else 46))
 	_text(spot + Vector2(-58, 6), "Next hug", 15, Color(1, 1, 1, 0.75))
 	_bar(spot + Vector2(40, 0), 64, 1.0 - game.hug_wait / Game.HUG_WAIT, PINK)
 
 
 func _draw_card(p: Parent) -> void:
 	var wide := 262.0
-	var rect := Rect2(14 if p.index == 0 else size.x - wide - 14, size.y - 72, wide, 58)
-	var lit := not game.solo or game.active == p.index
+	var left := 14.0 if p.index == 0 else size.x - wide - 14
+	if Touch.on:
+		left = size.x * 0.5 + (-wide * 0.5 if game.parents.size() == 1 else (-wide - 4.0 if p.index == 0 else 4.0))
+	var rect := Rect2(left, size.y - 72, wide, 58)
+	var lit := game.plays(p)
 	_panel(rect, INK, 14, p.color if lit else Color("574b63"), 3)
 	draw_circle(rect.position + Vector2(31, 29), 20, p.color)
 	if p.held != Items.NONE:

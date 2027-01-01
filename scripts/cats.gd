@@ -41,7 +41,7 @@ func hunting() -> bool:
 
 
 func _physics_process(delta: float) -> void:
-	if not game.running or fight:
+	if not game.running or game.puppet or fight:
 		return
 	if _meeting:
 		if _list[0].arrived() and _list[1].arrived():

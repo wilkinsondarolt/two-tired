@@ -1,0 +1,7 @@
+{
+  "name": "two-tired-relay",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node relay.js", "test": "node --test" },
+  "dependencies": { "ws": "^8.18.0" }
+}
