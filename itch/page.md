@@ -4,7 +4,7 @@
 
 - **Title:** Two Tired
 - **Project URL:** `two-tired`
-- **Short description:** Couch co-op chaos for two parents, one newborn and two cats.
+- **Short description:** Co-op chaos, on the couch or online, for two parents, one newborn and two cats.
 - **Classification:** Games
 - **Kind of project:** HTML
 - **Release status:** Released
@@ -27,7 +27,7 @@ Metadata tab, after saving:
 ## Images
 
 - **Cover:** `cover.png`
-- **Screenshots, in order:** `1-cat-fight.png`, `5-busy-morning.png`, `3-cat-on-counter.png`, `2-nap-and-litter.png`, `6-title.png`
+- **Screenshots, in order:** `1-cat-fight.png`, `5-busy-morning.png`, `3-cat-on-counter.png`, `2-nap-and-litter.png`, `6-title.png`, `8-family.png`, `7-customize.png`
 - **Trailer:** none yet
 
 ## AI disclosure
@@ -59,12 +59,19 @@ Paste into the editor's HTML view.
 <li><strong>Your own stress.</strong> It always climbs. Nap, sit down or hug before you burn out. If you both burn out at once, the night is over.</li>
 </ul>
 
+<h2>Three ways to play</h2>
+<ul>
+<li><strong>Two on this screen:</strong> share the keyboard or use gamepads</li>
+<li><strong>On my own:</strong> switch between both parents</li>
+<li><strong>Online:</strong> one of you makes a room, the other joins with its code. Browser, phone and desktop can play together</li>
+</ul>
+
 <h2>Make it your family</h2>
+<p>Pick <strong>Our family</strong> on the title screen to:</p>
 <ul>
 <li>Play as mom and dad, two moms, two dads, or a solo parent for the hard mode</li>
-<li>Choose formula, breastfeeding or both, which play differently</li>
-<li>Share one screen with a friend, play online with a room code, or play alone and switch between both parents</li>
-<li>Name the parents and the cats after your own, and change how they look</li>
+<li>Name the parents and the cats after your own, and change how each of them looks</li>
+<li>Choose formula, breastfeeding or both, which play differently, and who can breastfeed</li>
 </ul>
 
 <h2>Controls</h2>
@@ -73,7 +80,7 @@ Paste into the editor's HTML view.
 <li><strong>Parent 2:</strong> Arrows to move, Enter to use, Shift to dash</li>
 <li><strong>Gamepad:</strong> Stick or D-pad to move, A to use, B, X or RB to dash</li>
 <li><strong>Phone:</strong> Left thumb to move, buttons to use and dash. Hold it sideways</li>
-<li><strong>Playing both parents alone:</strong> Tab, Y or LB to switch</li>
+<li><strong>On my own:</strong> Tab, Y or LB to switch parent</li>
 <li><strong>Esc, P or Start</strong> pauses, <strong>M</strong> mutes</li>
 </ul>
 <p>Tap Use once to start a longer job. It carries on until you move.</p>

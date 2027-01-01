@@ -28,6 +28,8 @@ var active := 0
 var seat := -1
 ## Online guests only show the night; the rules run in the host's game.
 var puppet := false
+## On the title, before any night.
+var posing := false
 ## Online hosts: what the other player is pressing.
 var far_hands := {}
 var running := false
@@ -94,6 +96,26 @@ func _ready() -> void:
 func start() -> void:
 	running = true
 	hud.visible = true
+
+
+## For the title: everybody asleep on the sofa, seen up close.
+func pose_family() -> void:
+	posing = true
+	var sofa := stations.filter(func(s: Station) -> bool: return s.kind == "sofa")
+	for p in parents:
+		p.rest_at(sofa[p.index])
+	baby.move_to(parents[0])
+	# It stands between them and the camera.
+	station("plant").visible = false
+	var front: Vector3 = sofa[0].position
+	cats.pose([front + Vector3(-0.75, 0, 1.25), front + Vector3(1.9, 0, 0.9)])
+	camera.look_at_from_position(front + Vector3(-0.55, 2.9, 5.7), front + Vector3(-0.55, 0.55, 0))
+
+
+func _process(delta: float) -> void:
+	if posing and not running:
+		for p in parents:
+			p._animate(delta)
 
 
 ## Seats the two players of an online night.

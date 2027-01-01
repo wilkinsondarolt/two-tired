@@ -7,9 +7,9 @@ Made with Godot 4.8. The models and sounds are generated in code, so there are n
 ## Pick your night
 
 - **Family:** mom and dad, two moms, two dads, solo mom or solo dad.
-- **Names and looks:** rename the parents and the cats on the title screen, and change how they look under Customize. The game remembers them.
-- **Players:** two on one screen, one player switching between both parents, or two online.
-- **Feeding:** formula takes a few steps in the kitchen and anyone can do it. Breastfeeding needs no bottles, but a parent who can breastfeed has to carry the baby to a seat (rocking chair, sofa or bed) and stay there for 10 seconds. Both leaves the two open: make a bottle or sit down to breastfeed, whichever suits the moment. Who can breastfeed is up to you: set it for each parent under Customize.
+- **Names and looks:** rename the parents and the cats under Our family on the title screen, and press Change look to dress each one. The game remembers them.
+- **Players:** two on this screen, on your own switching between both parents, or two online. Each is a button on the title screen.
+- **Feeding:** formula takes a few steps in the kitchen and anyone can do it. Breastfeeding needs no bottles, but a parent who can breastfeed has to carry the baby to a seat (rocking chair, sofa or bed) and stay there for 10 seconds. Both leaves the two open: make a bottle or sit down to breastfeed, whichever suits the moment. Who can breastfeed is up to you: switch it on or off for each parent under Our family.
 - **Solo parent is the hard mode:** nobody to hug or take over, stress climbs 25% faster, the star goals stay those of two parents, and the second burnout ends the night.
 
 ## Play
@@ -27,7 +27,7 @@ Or open the folder in Godot and press F5.
 - **Gamepads** work in the menus too. They can be plugged in at any time, and losing one you are playing with pauses the game. Each gamepad keeps its parent all night, and a new one takes the parent without a gamepad.
 - **Two players:** one gamepad plays Alex; with two, each parent gets one. Press Y on the title screen to swap who they play.
 - **Solo parent:** every key set and gamepad drives the one parent.
-- **One player:** Tab (Y or LB on a gamepad) switches parent. The one you leave keeps working or resting.
+- **On your own:** Tab (Y or LB on a gamepad) switches parent. The one you leave keeps working or resting.
 - **Online:** one player makes a room and the other joins with its five-digit code, from any mix of browser, phone and desktop. The one with the room picks the family and plays the first parent. Every key set and gamepad drives your own parent. If the other player drops out you get both parents, and they can come back with the same code.
 - **Touch:** phones get a thumb stick and buttons for Use, Dash, Switch and pause. Turn them on or off with the Touch button on the title screen. Hold the phone sideways.
 - Esc (Start on a gamepad) pauses, M mutes, F11 switches between full screen and a window.

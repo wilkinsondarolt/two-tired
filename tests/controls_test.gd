@@ -280,16 +280,16 @@ func _names() -> void:
 	main.choice = NightSetup.new()
 	main._to_title()
 	await _wait(0.2)
-	# Up to the names row, then left to the first parent.
-	for i in 3:
-		await _press(KEY_UP)
-	for i in 3:
-		await _press(KEY_LEFT)
-	var field := get_viewport().gui_get_focus_owner() as LineEdit
-	_check("the name fields are reachable by keyboard", field == main._name_fields[0])
+	await _press(KEY_RIGHT)
+	_check("the family is to the right of the menu", main._title.family_button.has_focus())
 	await _press(KEY_ENTER)
-	field.select_all()
-	for letter in "Mimi":
+	_check("and opens its own page", main._family != null)
+	await _wait(0.1)
+	await _press(KEY_DOWN)
+	await _press(KEY_DOWN)
+	var field := get_viewport().gui_get_focus_owner() as LineEdit
+	_check("the name fields are reachable by keyboard", field == main._family.name_fields[0])
+	for letter in "Pimi":
 		var event := InputEventKey.new()
 		event.keycode = OS.find_keycode_from_string(letter.to_upper())
 		event.physical_keycode = event.keycode
@@ -300,16 +300,22 @@ func _names() -> void:
 		event = event.duplicate()
 		event.pressed = false
 		Input.parse_input_event(event)
-	_check("typing renames a parent", main.choice.parent_name(0) == "Mimi" and main._key_owners[0].text == "Mimi")
+	_check("typing renames a parent", main.choice.parent_name(0) == "Pimi" and main._family != null)
 	_check("typing M doesn't mute", not AudioServer.is_bus_mute(0))
 	await _press(KEY_ENTER)
-	main._name_fields[2].text = "Wwwwwwwwww"
-	main._name_fields[2].text_changed.emit("Wwwwwwwwww")
-	main._name_fields[1].text = ""
-	main._name_fields[1].text_changed.emit("")
+	main._family.name_fields[2].text = "Wwwwwwwwww"
+	main._family.name_fields[2].text_changed.emit("Wwwwwwwwww")
+	main._family.name_fields[1].text = ""
+	main._family.name_fields[1].text_changed.emit("")
 	await _shoot("names")
+	await _press(KEY_ESCAPE)
+	_check("Esc goes back to the title", main._title != null and main._title.family_button.has_focus())
+	await _shoot("names_title")
+	main._show_help()
+	_check("the key list uses the names", main._key_owners[0].text == "Pimi")
+	await _shoot("help")
 	main.play()
-	_check("the night uses the names", main.game.parents[0].pname == "Mimi" and main.game.cats._list[0].cname == "Wwwwwwwwww")
+	_check("the night uses the names", main.game.parents[0].pname == "Pimi" and main.game.cats._list[0].cname == "Wwwwwwwwww")
 	_check("a blank one keeps the usual name", main.game.parents[1].pname == "Alex")
 	main.game.parents[1].pname = "Wwwwwwwwww"
 	main.game.parents[1].stress = 50.0
@@ -320,26 +326,27 @@ func _names() -> void:
 
 func _looks() -> void:
 	main.choice = NightSetup.new()
-	main._to_title()
-	await _wait(0.2)
-	main._looks_button.grab_focus()
+	main._show_family()
+	await _wait(0.1)
+	await _shoot("family")
+	main._family.look_buttons[0].grab_focus()
 	await _press(KEY_ENTER)
-	_check("the looks screen opens", main._looks != null)
+	_check("a parent's looks open", main._look != null)
 	await _shoot("looks")
+	await _press(KEY_RIGHT)
 	await _press(KEY_ENTER)
-	_check("Enter changes the first parent's skin", main.choice.parent_look(0).skin == 2)
-	# Skin, hair, hair color, face, shirt.
-	for i in 4:
-		await _press(KEY_DOWN)
-	await _press(KEY_ENTER)
-	_check("a shirt skips the other parent's color", main.choice.parent_look(0).shirt == 2)
+	_check("the keyboard picks the next skin", main.choice.parent_look(0).skin == 2)
+	main._look.pick("shirt", 1)
+	_check("the other parent's shirt is taken", main.choice.parent_look(0).shirt == 0)
+	main._look.pick("shirt", 2)
 	main.choice.parent_looks[1] = {"skin": 5, "hair": 3, "face": 3, "hair_color": 1}
 	main.choice.cat_looks = [{"fur": 2, "pattern": 4, "marks": 2, "collar": 1}, {"fur": 3, "pattern": 2, "marks": 2, "collar": 2}] as Array[Dictionary]
-	main._looks.refresh()
+	main._show_look(1, true)
 	await _wait(0.2)
-	await _shoot("looks_changed")
+	await _shoot("looks_cat")
 	await _press(KEY_ESCAPE)
-	_check("Esc goes back to the title", main._looks == null and main._looks_button.has_focus())
+	_check("Esc goes back to the family", main._look == null and main._family.look_buttons[3].has_focus())
+	await _shoot("looks_changed")
 	main.play()
 	var game: Game = main.game
 	await _wait(0.2)
@@ -347,21 +354,22 @@ func _looks() -> void:
 	_check("the baby takes after both", Items.baby_skin.is_equal_approx(Looks.SKINS[2].lerp(Looks.SKINS[5], 0.5)))
 	await _shoot("looks_night")
 	main._to_title()
-	main._show_looks()
+	main._show_look(0, false)
 	for i in 20:
-		main._looks.surprise()
+		main._look.surprise()
 		if main.choice.parent_look(0).shirt == main.choice.parent_look(1).shirt:
 			_check("surprises keep the shirts apart", false)
-	await _wait(0.1)
-	await _shoot("looks_surprise")
-	main.choice.parent_looks[1].nurses = 1
-	main._looks.usual()
-	_check("who can breastfeed isn't left to chance or reset", main.choice.nurses(0) and main.choice.nurses(1))
-	_check("the usual looks come back", main.choice.parent_look(0) == Looks.usual_parent(0, "mom"))
+	main.choice.parent_looks[0].nurses = 0
+	main._look.usual()
+	_check("who can breastfeed isn't left to chance or reset", not main.choice.nurses(0))
+	_check("the usual look comes back", main.choice.parent_look(0) == Looks.usual_parent(0, "mom").merged({"nurses": 0}, true))
+	main.choice.parent_looks = [{"shirt": 3}, {"shirt": 0}] as Array[Dictionary]
+	main._look.usual()
+	_check("but not in the other parent's shirt", main.choice.parent_look(0).shirt != 0)
 	_check("a broken save is ignored", Looks.cleaned({"skin": 99, "hair": "x", "face": 1}, false) == {"face": 1})
 	main.choice.cat_looks = [{"pattern": 1, "fur": 5}, {"pattern": 3, "fur": 2, "marks": 4, "collar": 3}] as Array[Dictionary]
 	main.choice.parent_looks = [{"hair": 4, "face": 1}, {"hair": 3, "hair_color": 5}] as Array[Dictionary]
-	main._looks.refresh()
+	main._to_title()
 	await _wait(0.2)
 	await _shoot("looks_more")
 	main.choice = NightSetup.new()
@@ -417,11 +425,11 @@ func _breastfeeding() -> void:
 
 func _both_ways() -> void:
 	main.choice = NightSetup.new()
-	main._to_title()
+	main._show_family()
 	await _wait(0.2)
-	main._feeding[1].pressed.emit()
-	_check("the title offers both ways to feed", main.choice.feeding == NightSetup.Feeding.BOTH and "make a bottle" in main._hint.text)
-	await _shoot("title_both")
+	main._family.feeding[1].pressed.emit()
+	_check("the family can feed both ways", main.choice.feeding == NightSetup.Feeding.BOTH and "make a bottle" in main._family.hint.text)
+	await _shoot("family_both")
 	main.play()
 	var game: Game = main.game
 	game.cats._next_prowl = INF
@@ -541,24 +549,40 @@ func _lone_parent() -> void:
 func _title_choices() -> void:
 	main._to_title()
 	await _wait(0.2)
-	# Up from Start: feeding, players, names, family.
-	await _press(KEY_UP)
-	await _press(KEY_UP)
-	await _press(KEY_UP)
-	await _press(KEY_UP)
-	var focused := get_viewport().gui_get_focus_owner() as Button
-	_check("the family row is reachable by keyboard", focused and focused.text in NightSetup.FAMILIES.map(func(f: Dictionary) -> String: return f.label))
+	_check("the title is the family asleep", main.game.parents[0].asleep() and main.game.baby.place == main.game.parents[0])
+	await _press(KEY_DOWN)
+	_check("down leads to playing alone", main._title.ways.alone.has_focus())
+	await _press(KEY_ENTER)
+	_check("which starts one player with both parents", main.game.running and main.game.solo)
+	main._to_title()
+	_check("the title remembers how you played", main._title.ways.alone.has_focus())
+	main._show_family()
+	await _wait(0.1)
 	for i in 5:
 		await _press(KEY_RIGHT)
 	await _press(KEY_ENTER)
-	_check("and Enter picks from it", main.choice.family == 4 and main._feeding[1].disabled and main._feeding[2].disabled and main._feeding[0].button_pressed)
+	var page: FamilyScreen = main._family
+	_check("a solo dad is a family too", main.choice.family == 4 and page.name_fields.size() == 3)
+	_check("who uses formula", page.feeding[1].disabled and page.feeding[2].disabled and page.feeding[0].button_pressed)
+	_check("and greyed-out buttons never take the focus", page.feeding[2].focus_mode == Control.FOCUS_NONE)
+	page.nurses[0].pressed.emit()
+	_check("unless he can breastfeed", not page.feeding[2].disabled and main.choice.can_breastfeed())
+	page.nurses[0].pressed.emit()
+	await _shoot("family_solo")
+	main._way = "together"
+	main._leave_family()
+	_check("a solo parent can't share", main._title.ways.together.disabled and main._title.ways.online.disabled)
 	await _shoot("title_solo")
+	main._title.focus_way("together")
+	for i in 3:
+		await _press(KEY_UP)
+	_check("so the menu stays on playing alone", main._title.ways.alone.has_focus())
 	main.choice = NightSetup.new()
-	main.choice.family = 1
-	main.choice.feeding = NightSetup.Feeding.BREAST
-	main._show_title()
-	await _wait(0.2)
-	await _shoot("title_moms")
+	main._to_title()
+	main._title.ways.online.grab_focus()
+	await _press(KEY_DOWN)
+	var focused := get_viewport().gui_get_focus_owner() as Button
+	_check("How to play is next after Online", focused.text == "How to play")
 
 
 func _touch() -> void:
@@ -568,13 +592,18 @@ func _touch() -> void:
 	Touch.choose(true)
 	main._to_title()
 	await _wait(0.3)
-	_check("touch hides the key list", main._key_owners.is_empty())
 	var view := get_viewport().get_visible_rect().size
-	_check("and the title still fits", main._screen.get_child(0).get_child(0).size.y <= view.y)
+	_check("and the title still fits", main._panel.size.y <= view.y)
 	await _shoot("touch_title")
-	main._show_looks()
+	_check("two can't share a phone without gamepads", main._title.ways.together.disabled and main._title.ways.alone.has_focus())
+	main._show_help()
+	_check("touch hides the key list", main._key_owners.is_empty())
+	main._show_family()
 	await _wait(0.3)
-	_check("so does Customize", main._screen.get_child(0).get_child(0).size.y <= get_viewport().get_visible_rect().size.y)
+	await _shoot("touch_family")
+	main._show_look(0, false)
+	await _wait(0.3)
+	_check("so do the looks", main._panel.size.y <= get_viewport().get_visible_rect().size.y)
 	await _shoot("touch_looks")
 	main.play()
 	var game: Game = main.game
@@ -642,7 +671,8 @@ func _online() -> void:
 	main.choice.online = true
 	main._to_title()
 	await _wait(0.1)
-	_check("the title offers online play", main._start.text == "Play online" and "Kim" in main._hint.text)
+	main._title.ways.online.pressed.emit()
+	_check("the title offers online play", main.choice.plays_online() and main._title == null)
 	main._show_online("Something went wrong.")
 	await _shoot("online")
 	main._show_join()
@@ -718,22 +748,26 @@ func _online() -> void:
 func _gamepads() -> void:
 	main.choice = NightSetup.new()
 	Controls.pretend_pads = [7]
+	main._way = "together"
 	main._to_title()
 	await _wait(0.2)
-	_check("the title says who the gamepad plays", "plays Alex" in main._pads_label.text)
+	_check("the title says who the gamepad plays", main._pads_label.text.begins_with("Gamepad: Alex"))
 	await _shoot("title_gamepad")
 	await _button(7, JOY_BUTTON_Y)
-	_check("Y gives it to Sam", "plays Sam" in main._pads_label.text)
+	_check("Y gives it to Sam", main._pads_label.text.begins_with("Gamepad: Sam"))
 	await _button(7, JOY_BUTTON_Y)
-	await _button(7, JOY_BUTTON_DPAD_UP)
-	var focused := get_viewport().gui_get_focus_owner() as Button
-	_check("the d-pad moves through the menu", focused and focused.text != "Start the night")
 	await _button(7, JOY_BUTTON_DPAD_DOWN)
-	for button: Button in main._feeding:
-		button.grab_focus()
-		await _button(7, JOY_BUTTON_DPAD_DOWN)
-		focused = get_viewport().gui_get_focus_owner() as Button
-		_check("down from %s is Start, not Quit" % button.text, focused and focused.text == "Start the night")
+	var focused := get_viewport().gui_get_focus_owner() as Button
+	_check("the d-pad moves through the menu", focused == main._title.ways.alone)
+	await _button(7, JOY_BUTTON_DPAD_UP)
+	main._show_family()
+	main._family.name_fields[0].grab_focus()
+	await _button(7, JOY_BUTTON_A)
+	_check("a gamepad flips through names", main.choice.parent_name(0) == "Robin")
+	main.choice = NightSetup.new()
+	await _button(7, JOY_BUTTON_B)
+	main.choice.parent_names[0] = "Sam"
+	main._title.focus_way("together")
 
 	await _button(7, JOY_BUTTON_A)
 	var game: Game = main.game

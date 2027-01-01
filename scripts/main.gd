@@ -16,16 +16,18 @@ var choice := NightSetup.new()
 var _layer: CanvasLayer
 var _screen: Control
 var _paused := false
-var _hint: Label
 var _pads_label: Label
-var _players: Array[Button] = []
-var _feeding: Array[Button] = []
-var _name_fields: Array[LineEdit] = []
-## The names in the controls table, which follow what is being typed.
+## The names in the controls table.
 var _key_owners: Array[Label] = []
-var _looks_button: Button
-var _looks: LooksScreen
-var _start: Button
+var _title: TitleScreen
+var _family: FamilyScreen
+var _look: LookScreen
+## What has to fit the screen: the open panel, or the title's column.
+var _panel: Control
+## Where Esc and B lead from this screen, if anywhere.
+var _back := Callable()
+## The last way somebody played, to start from next time.
+var _way := "together"
 ## Which online screen is up: "room", "join", "wait" or none.
 var _lobby := ""
 var _typed := ""
@@ -61,7 +63,7 @@ func _ready() -> void:
 	thumbs.add_child(touch)
 	Touch.detect()
 	# Two people can't share a phone.
-	choice.one_player = Touch.on
+	_way = "alone" if Touch.on else "together"
 	var tests := ["autoplay", "controls_test"].filter(func(test: String) -> bool:
 		return OS.get_cmdline_user_args().has("--" + test))
 	_testing = not tests.is_empty()
@@ -88,6 +90,9 @@ func _physics_process(delta: float) -> void:
 ## Losing a gamepad mid-night pauses, so nobody burns out over a flat battery.
 func _on_pad_changed(pad: int, connected: bool) -> void:
 	_refresh_pads()
+	# A gamepad makes playing together possible on a phone.
+	if _title and Touch.on:
+		_show_title()
 	if connected:
 		Controls.plugged(pad)
 	elif Controls.unplugged(pad) and game.running and not _paused:
@@ -99,19 +104,23 @@ func _refresh_pads() -> void:
 		return
 	var count := Controls.pads().size()
 	if count == 0:
-		_pads_label.text = "Plug in or pair a gamepad any time."
-	elif choice.is_lone() or choice.one_player or choice.online:
+		_pads_label.text = ""
+	elif choice.is_lone():
 		_pads_label.text = "Gamepad ready."
 	elif count == 1:
 		var names := [choice.parent_name(0), choice.parent_name(1)]
 		var now := Controls.parent_of(Controls.pads()[0])
-		_pads_label.text = "The gamepad plays %s. Press Y to give it to %s." % [names[now], names[1 - now]]
+		_pads_label.text = "Gamepad: %s. Press Y for %s." % [names[now], names[1 - now]]
 	else:
 		var first := Controls.parent_of(Controls.pads()[0])
-		_pads_label.text = "Gamepad 1 plays %s, gamepad 2 plays %s. Press Y to swap." % [choice.parent_name(first), choice.parent_name(1 - first)]
+		_pads_label.text = "Gamepads: %s and %s. Press Y to swap." % [choice.parent_name(first), choice.parent_name(1 - first)]
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var field := get_viewport().gui_get_focus_owner() as LineEdit
+	if field and _family and _name_keys(field, event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey:
 		Controls.pad_in_use = false
 		if _lobby == "join" and event.pressed and not event.echo:
@@ -124,14 +133,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif key >= KEY_KP_0 and key <= KEY_KP_9:
 				_type(str(key - KEY_KP_0))
 	if event is InputEventJoypadButton and event.pressed:
-		if event.button_index == JOY_BUTTON_Y and _pads_label and not choice.is_lone() and not choice.one_player and not choice.online:
+		if event.button_index == JOY_BUTTON_Y and _pads_label and not choice.is_lone():
 			Controls.flipped = not Controls.flipped
 			_refresh_pads()
-		elif event.button_index == JOY_BUTTON_B and _looks:
-			_leave_looks()
-			return
-		elif event.button_index == JOY_BUTTON_B and _lobby:
-			_show_online()
+		elif event.button_index == JOY_BUTTON_B and _back:
+			_back.call()
 			return
 		elif event.button_index == JOY_BUTTON_B and _paused:
 			_keep_going()
@@ -141,14 +147,28 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("fullscreen"):
 		_set_fullscreen(not _is_fullscreen())
 	elif event.is_action_pressed("pause") or event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START:
-		if _looks:
-			_leave_looks()
-		elif _lobby:
-			_show_online()
+		if _back:
+			# P pauses a night, but on a page it is only a letter.
+			if not (event is InputEventKey and event.physical_keycode == KEY_P):
+				_back.call()
 		elif _paused:
 			_keep_going()
 		elif game.running:
 			_pause()
+
+
+## A name that is picked but not being edited: typing starts over on it.
+func _name_keys(field: LineEdit, event: InputEvent) -> bool:
+	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A:
+		_family.next_name(field)
+		return true
+	if event is InputEventKey and event.pressed and event.unicode > 32:
+		field.edit()
+		field.text = char(event.unicode)
+		field.caret_column = 1
+		field.text_changed.emit(field.text)
+		return true
+	return false
 
 
 func _new_game(night := choice) -> void:
@@ -183,14 +203,6 @@ func play() -> void:
 	if choice.plays_online() and online.together:
 		_host_night()
 	game.start()
-
-
-## Start on the title: straight into the night, or first find each other.
-func _begin() -> void:
-	if choice.plays_online():
-		_show_online()
-	else:
-		play()
 
 
 func _host_night() -> void:
@@ -302,7 +314,6 @@ func _on_line_failed(why: String) -> void:
 		_pause("Connection lost", false, "You can finish the night with both parents.")
 	elif game.puppet or _lobby:
 		_resume()
-		_new_game()
 		_show_online(why)
 
 
@@ -314,8 +325,8 @@ func _pause(title := "Paused", tell := true, line := "The baby isn't.") -> void:
 	sfx.crying(false)
 	sfx.fighting(false)
 	var box := _open(title, 480)
-	_label(box, line, 18, Hud.MUTED)
-	_button(box, "Keep going", _keep_going).grab_focus()
+	_say(box, line, 18, Hud.MUTED)
+	_button(box, "Keep going", _keep_going, true).grab_focus()
 	if not game.puppet:
 		_button(box, "Start the night over", play)
 	_button(box, "Back to title", _to_title)
@@ -337,70 +348,114 @@ func _resume() -> void:
 func _to_title() -> void:
 	online.leave()
 	_resume()
-	_new_game()
 	_show_title()
 
 
 func _show_title() -> void:
 	Controls.end_night()
-	var box := _open("Two Tired", 700)
-	_label(box, "One newborn. Two cats. Eight hours until morning.", 18, Hud.MUTED)
-	var families := NightSetup.FAMILIES.map(func(family: Dictionary) -> String: return family.label)
-	_choice(box, "Family", families, choice.family, func(i: int) -> void: choice.family = i)
-	_name_row(box)
-	_players = _choice(box, "Players", ["Two players", "One, switching", "Online"], 2 if choice.online else int(choice.one_player),
-		func(i: int) -> void:
-			choice.one_player = i == 1
-			choice.online = i == 2)
-	_feeding = _choice(box, "Feeding", ["Formula", "Both", "Breastfeeding"], choice.feeding,
-		func(i: int) -> void: choice.feeding = i as NightSetup.Feeding)
-	_hint = _label(box, "", 16, Hud.INK)
-	_hint.custom_minimum_size.y = 44
+	_close()
+	_pose()
+	_title = TitleScreen.new()
+	_screen = _title
+	_layer.add_child(_title)
+	_title.setup(self, choice)
+	_panel = _title.column
+	_pads_label = _title.pads_label
+	_title.focus_way(_way)
+	_refresh_pads()
+	_fit.call_deferred()
+
+
+func _pose() -> void:
+	if not game.posing:
+		_new_game()
+		game.pose_family()
+
+
+## Picks how tonight is played, and plays it.
+func _go(way: String) -> void:
+	_way = way
+	choice.one_player = way == "alone"
+	choice.online = way == "online"
+	if choice.plays_online():
+		_show_online()
+	else:
+		play()
+
+
+func _show_family() -> void:
+	var box := _open("Our family", 960, 18)
+	_family = FamilyScreen.new()
+	box.add_child(_family)
+	_family.setup(self, choice)
+	_button(box, "Done", _leave_family, true)
+	_family.families[choice.family].grab_focus()
+	_back = _leave_family
+
+
+## The family on the sofa shows the changes straight away.
+func _leave_family() -> void:
+	if not _testing:
+		choice.save_family()
+	game.posing = false
+	_show_title()
+	_title.family_button.grab_focus()
+
+
+func _show_look(who: int, is_cat: bool) -> void:
+	var box := _open(choice.cat_name(who) if is_cat else choice.parent_name(who), 900, 18)
+	_look = LookScreen.new()
+	box.add_child(_look)
+	_look.setup(self, choice, who, is_cat)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
+	row.add_theme_constant_override("separation", 8)
 	box.add_child(row)
-	var start := _button(row, "Start the night", _begin)
-	_start = start
-	start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	start.grab_focus()
-	# The nearest button below some of these would be Quit.
-	for button in _feeding:
-		button.focus_neighbor_bottom = button.get_path_to(start)
-	if OS.has_feature("web") or DisplayServer.is_touchscreen_available():
-		_button(row, "Touch: %s" % ("on" if Touch.on else "off"), func() -> void:
-			Touch.choose(not Touch.on)
-			_show_title()).custom_minimum_size.x = 120
-	if not OS.has_feature("web"):
-		_button(row, "Quit", get_tree().quit).custom_minimum_size.x = 100
+	var done := func() -> void:
+		_show_family()
+		_family.look_buttons[who + (choice.parents().size() if is_cat else 0)].grab_focus()
+	for entry: Array in [["Done", done], ["Surprise me", _look.surprise], ["Usual look", _look.usual]]:
+		_button(row, entry[0], entry[1], entry[0] == "Done").size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_look.focus_first()
+	_back = done
+
+
+func _show_help() -> void:
+	var box := _open("How to play", 760, 18)
+	var end := "A second burnout ends the night." if choice.is_lone() else "If you both burn out at once, the night is over."
+	_say(box, "Clear the to-do list and stop the cat fights before they break something.", 18)
+	_say(box, "Stress always climbs. Nap, sit down%s before it gets you. %s" % ["" if choice.is_lone() else " or hug each other", end], 18)
+	_say(box, "%s Use once to start a longer job. It carries on until you move." % ("Tap" if Touch.on else "Press"), 18)
 	_controls(box)
-	if not Touch.on:
-		_pads_label = _label(box, "", 15, Hud.INK)
-	_refresh_title()
+	_button(box, "Got it", _show_title, true).grab_focus()
+	_back = _show_title
 
 
 func _show_online(problem := "") -> void:
 	online.leave()
+	_pose()
 	var box := _open("Play online", 560)
-	_label(box, "One of you makes a room, the other joins it with the code. The one with the room picks the family.", 17, Hud.MUTED)
+	_say(box, "One of you makes a room, the other joins it with the code. The one with the room picks the family.", 17, Hud.MUTED)
 	if problem:
-		_label(box, problem, 17, Hud.RED)
+		_say(box, problem, 17, Hud.RED)
 	_button(box, "Make a room", func() -> void:
 		online.host()
-		_show_room()).grab_focus()
+		_show_room(), true).grab_focus()
 	_button(box, "Join a room", _show_join)
 	_button(box, "Back", _to_title)
+	_back = _to_title
 
 
 func _show_room() -> void:
 	var box := _open("Your room", 560)
 	_lobby = "room"
+	_back = _show_online
 	if not online.code:
 		_label(box, "Opening a room...", 18, Hud.MUTED)
 	else:
 		_label(box, " ".join(online.code.split("")), 64, Hud.INK)
-		_label(box, "%s is here." % choice.parent_name(1) if online.together else "Give this code to the other player. They pick Online, then Join a room.", 17, Hud.MUTED)
+		_label(box, "%s is here. You are %s." % [choice.parent_name(1), choice.parent_name(0)] if online.together else "Give this code to the other player. They pick Online, then Join a room.", 17, Hud.MUTED)
 	if online.together:
-		_button(box, "Start the night", play).grab_focus()
+		_button(box, "Start the night", play, true).grab_focus()
 	var back := _button(box, "Close the room", _show_online)
 	if not online.together:
 		back.grab_focus()
@@ -409,6 +464,7 @@ func _show_room() -> void:
 func _show_join() -> void:
 	var box := _open("Join a room", 420)
 	_lobby = "join"
+	_back = _show_online
 	_typed = ""
 	_code_label = _label(box, "", 50, Hud.INK)
 	_type("")
@@ -439,116 +495,10 @@ func _type(digit: String) -> void:
 func _show_wait() -> void:
 	var box := _open("You're in" if online.together else "Joining...", 560)
 	_lobby = "wait"
+	_back = _show_online
 	if online.together:
-		_label(box, "The night starts when the other player is ready.", 18, Hud.MUTED)
+		_say(box, "You play the second parent. The night starts when the other player is ready.", 18, Hud.MUTED)
 	_button(box, "Leave", _show_online).grab_focus()
-
-
-func _show_looks() -> void:
-	var box := _open("Who's who", 980)
-	_label(box, "Press a button to change it. The baby takes after the parents.", 17, Hud.MUTED)
-	var looks := LooksScreen.new()
-	box.add_child(looks)
-	looks.setup(self, choice)
-	_looks = looks
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	box.add_child(row)
-	for entry: Array in [["Done", _leave_looks], ["Surprise me", looks.surprise], ["The usual looks", looks.usual]]:
-		_button(row, entry[0], entry[1]).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	looks.focus_first()
-
-
-## The house behind the title shows the new looks straight away.
-func _leave_looks() -> void:
-	if not _testing:
-		choice.save_family()
-	_new_game()
-	_show_title()
-	_looks_button.grab_focus()
-
-
-## Greys out what the chosen family can't do and explains the choice.
-func _refresh_title() -> void:
-	for button in _players:
-		button.disabled = choice.is_lone()
-	_name_fields[1].visible = not choice.is_lone()
-	_players[0].set_pressed_no_signal(not choice.is_lone() and not choice.one_player and not choice.online)
-	_players[1].set_pressed_no_signal(choice.switches())
-	_players[2].set_pressed_no_signal(choice.plays_online())
-	_start.text = "Play online" if choice.plays_online() else "Start the night"
-	var feeding := choice.feeding if choice.can_breastfeed() else NightSetup.Feeding.FORMULA
-	for i in _feeding.size():
-		_feeding[i].set_pressed_no_signal(i == feeding)
-		_feeding[i].disabled = i != NightSetup.Feeding.FORMULA and not choice.can_breastfeed()
-	var hint := "Formula: a few steps in the kitchen, and anyone can do it."
-	if choice.breastfeeds():
-		var who := range(choice.parents().size()).filter(choice.nurses).map(choice.parent_name)
-		hint = "Breastfeeding: no bottles, but %s has to sit down with the baby."
-		if choice.uses_bottles():
-			hint = "Both: anyone can make a bottle, or %s can sit down and breastfeed."
-		hint = hint % " or ".join(who)
-	elif not choice.can_breastfeed():
-		hint += " For breastfeeding, pick who can under Customize."
-	var family := "Rest, hug, and don't both burn out at once."
-	if choice.is_lone():
-		family = "Extra hard: nobody to hug or take over, and a second burnout ends the night."
-	elif choice.plays_online():
-		family = "You are %s, and whoever joins your room is %s." % [choice.parent_name(0), choice.parent_name(1)]
-	elif Touch.on and not choice.one_player and Controls.pads().is_empty():
-		family = "Two players on one screen need a gamepad or keyboard. Or play online."
-	_hint.text = hint + "\n" + family
-	_refresh_key_owners()
-	_refresh_pads()
-
-
-## One field per parent and cat, framed in their own colour.
-func _name_row(box: Container) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	box.add_child(row)
-	_row_title(row, "Names")
-	_name_fields.clear()
-	for i in 2:
-		_name_field(row, choice.parent_names, i, NightSetup.PARENT_NAMES[i], Looks.SHIRTS[choice.parent_look(i).shirt])
-	for i in 2:
-		_name_field(row, choice.cat_names, i, NightSetup.CAT_NAMES[i], Looks.FURS[choice.cat_look(i).fur])
-	# Left and right stay in the row instead of jumping to a button below.
-	_name_fields[0].focus_neighbor_left = ^"."
-	_looks_button = _button(row, "Customize", _show_looks)
-	_looks_button.custom_minimum_size = Vector2(100, 40)
-	_looks_button.add_theme_font_size_override("font_size", 16)
-	_looks_button.add_theme_stylebox_override("focus", _outline())
-
-
-func _name_field(row: Container, names: Array[String], i: int, usual: String, color: Color) -> void:
-	var field := LineEdit.new()
-	field.text = names[i]
-	field.placeholder_text = usual
-	field.max_length = NightSetup.NAME_LENGTH
-	field.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	field.select_all_on_focus = true
-	field.custom_minimum_size.y = 40
-	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	field.add_theme_font_override("font", Hud.bolder(row.get_theme_default_font(), 550))
-	field.add_theme_font_size_override("font_size", 16)
-	field.add_theme_color_override("font_color", Hud.INK)
-	field.add_theme_color_override("font_placeholder_color", Color("c9bfae"))
-	field.add_theme_color_override("caret_color", Hud.INK)
-	field.add_theme_color_override("font_selected_color", Hud.INK)
-	field.add_theme_color_override("selection_color", Color("f7cf5e"))
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color.WHITE
-	style.set_corner_radius_all(14)
-	style.set_border_width_all(3)
-	style.border_color = color
-	field.add_theme_stylebox_override("normal", style)
-	field.add_theme_stylebox_override("focus", _outline())
-	field.text_changed.connect(func(text: String) -> void:
-		names[i] = text
-		_refresh_title())
-	row.add_child(field)
-	_name_fields.append(field)
 
 
 func _refresh_key_owners() -> void:
@@ -559,39 +509,12 @@ func _refresh_key_owners() -> void:
 	_key_owners[1].text = "or" if choice.is_lone() else choice.parent_name(1)
 
 
-func _row_title(row: Container, title: String) -> void:
-	var label := _label(row, title, 17, Hud.INK)
-	label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	label.custom_minimum_size.x = 76
-
-
-func _choice(box: Container, title: String, options: Array, chosen: int, picked: Callable) -> Array[Button]:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	box.add_child(row)
-	_row_title(row, title)
-	var group := ButtonGroup.new()
-	var buttons: Array[Button] = []
-	for i in options.size():
-		var button := _button(row, options[i], func() -> void:
-			picked.call(i)
-			_refresh_title())
-		button.toggle_mode = true
-		button.button_group = group
-		button.button_pressed = i == chosen
-		button.custom_minimum_size.y = 40
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_font_size_override("font_size", 16)
-		button.add_theme_stylebox_override("focus", _outline())
-		buttons.append(button)
-	return buttons
-
-
 func _outline() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.draw_center = false
-	style.set_corner_radius_all(14)
+	# A little clear of the button, so it shows around dark ones too.
+	style.set_expand_margin_all(5)
+	style.set_corner_radius_all(18)
 	style.set_border_width_all(3)
 	style.border_color = Hud.INK
 	return style
@@ -602,6 +525,7 @@ func _show_results(result: Dictionary) -> void:
 	if result.collapsed:
 		title = "You burned out" if choice.is_lone() else "You both burned out"
 	var box := _open(title, 600)
+	(box.get_child(0) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var row := StarRow.new()
 	row.count = result.stars
 	box.add_child(row)
@@ -619,7 +543,7 @@ func _show_results(result: Dictionary) -> void:
 		if game.puppet:
 			_label(box, "%s can start another night." % _far_name(), 17, Hud.MUTED)
 		else:
-			_button(box, "Play again", play).grab_focus()
+			_button(box, "Play again", play, true).grab_focus()
 		_button(box, "Back to title", _to_title)
 		_fit()
 
@@ -627,14 +551,16 @@ func _show_results(result: Dictionary) -> void:
 ## Bigger for thumbs, but never so big that a screen doesn't fit.
 func _fit() -> void:
 	var scaled := TOUCH_SCALE if Touch.on else 1.0
-	if Touch.on and _screen:
+	if Touch.on and _panel:
 		# Wrapped text only knows its height after a layout pass.
 		await get_tree().process_frame
 		await get_tree().process_frame
-		if not _screen:
+		if not _panel:
 			return
-		var need := (_screen.get_child(0).get_child(0) as Control).get_combined_minimum_size() + Vector2(20, 20)
-		scaled = clampf(minf(720.0 / need.y, 1280.0 / need.x), 0.6, TOUCH_SCALE)
+		var need := _panel.get_combined_minimum_size() + Vector2(20, 20)
+		var room := get_viewport().get_visible_rect().size * get_window().content_scale_factor
+		scaled = clampf(minf(room.y / need.y, room.x / need.x), 0.6, TOUCH_SCALE)
+		_screen.modulate.a = 1.0
 	get_window().content_scale_factor = scaled
 
 
@@ -644,7 +570,7 @@ func touch_changed() -> void:
 		_fit()
 
 
-func _open(title: String, width: float) -> VBoxContainer:
+func _open(title: String, width: float, gap := 12) -> VBoxContainer:
 	_close()
 	_screen = ColorRect.new()
 	_screen.color = Color(0.09, 0.08, 0.17, 0.55)
@@ -662,15 +588,22 @@ func _open(title: String, width: float) -> VBoxContainer:
 	panel.add_theme_stylebox_override("panel", style)
 	center.add_child(panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 12)
+	box.add_theme_constant_override("separation", gap)
 	panel.add_child(box)
-	_label(box, title, 44, Hud.INK).add_theme_font_override("font", Hud.bolder(box.get_theme_default_font(), 650))
+	_panel = panel
+	_say(box, title, 44).add_theme_font_override("font", Hud.bolder(box.get_theme_default_font(), 650))
+	# Out of sight until it has its size.
+	_screen.modulate.a = 0.0 if Touch.on else 1.0
 	_fit.call_deferred()
 	return box
 
 
 func _close() -> void:
-	_looks = null
+	_title = null
+	_family = null
+	_look = null
+	_panel = null
+	_back = Callable()
 	_lobby = ""
 	_pads_label = null
 	_key_owners.clear()
@@ -692,19 +625,30 @@ func _label(box: Container, text: String, font_size: int, color: Color) -> Label
 	return label
 
 
-func _button(box: Container, text: String, action: Callable) -> Button:
+func _say(box: Container, text: String, font_size: int, color := Hud.INK) -> Label:
+	var label := _label(box, text, font_size, color)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	return label
+
+
+## Gold means chosen and an outline means focus; the main action is dark.
+func _button(box: Container, text: String, action: Callable, main_action := false) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.add_theme_font_override("font", Hud.bolder(box.get_theme_default_font(), 550))
 	button.custom_minimum_size.y = 48
 	button.add_theme_font_size_override("font_size", 20)
-	for state: String in ["normal", "hover", "pressed", "focus", "disabled"]:
+	var fills := {"normal": Color("f0e4d0"), "hover": Color("f8edcf"), "pressed": Color("e8b93c"), "hover_pressed": Color("e8b93c"), "disabled": Color("f5eee2")}
+	if main_action:
+		fills = {"normal": Hud.INK, "hover": Color("463a52"), "pressed": Color("463a52"), "disabled": Hud.INK}
+	for state: String in fills:
 		var style := StyleBoxFlat.new()
-		style.bg_color = {"normal": Color("f0e4d0"), "hover": Color("f7cf5e"), "pressed": Color("e8b93c"), "focus": Color("f7cf5e"), "disabled": Color("f5eee2")}[state]
+		style.bg_color = fills[state]
 		style.set_corner_radius_all(14)
 		button.add_theme_stylebox_override(state, style)
-	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		button.add_theme_color_override(state, Hud.INK)
+	button.add_theme_stylebox_override("focus", _outline())
+	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		button.add_theme_color_override(state, Hud.PAPER if main_action else Hud.INK)
 	button.add_theme_color_override("font_disabled_color", Color("c9bfae"))
 	button.pressed.connect(action)
 	box.add_child(button)
@@ -713,7 +657,7 @@ func _button(box: Container, text: String, action: Callable) -> Button:
 
 func _controls(box: Container) -> void:
 	if Touch.on:
-		_label(box, "Your left thumb walks. Tap Use once to start a job: it carries on until you move.", 15, Hud.MUTED)
+		_say(box, "Your left thumb walks. The buttons on the right use things, dash%s and pause." % (", switch parent" if not choice.is_lone() else ""), 17, Hud.MUTED)
 		return
 	var grid := GridContainer.new()
 	grid.columns = 4
@@ -736,7 +680,9 @@ func _controls(box: Container) -> void:
 			if i == 0 and row in [rows[1], rows[2]]:
 				_key_owners.append(label)
 	_refresh_key_owners()
-	_label(box, "Tab, Y or LB switches parent.  Esc or Start pauses.  M mutes.  F11 full screen.", 15, Hud.MUTED)
+	_label(box, "%sEsc or Start pauses.  M mutes.  F11 full screen." % ("" if choice.is_lone() else "Tab, Y or LB switches parent.  "), 15, Hud.MUTED)
+	if Controls.pads().is_empty():
+		_label(box, "Plug in or pair a gamepad any time.", 15, Hud.MUTED)
 
 
 class StarRow:

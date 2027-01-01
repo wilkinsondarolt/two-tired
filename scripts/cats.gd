@@ -36,6 +36,12 @@ func _add(i: int) -> void:
 	_list.append(cat)
 
 
+func pose(spots: Array) -> void:
+	for i in _list.size():
+		_list[i].position = spots[i]
+		_list[i]._model.rotation.y = 0.7 if i == 0 else -0.6
+
+
 func hunting() -> bool:
 	return _meeting
 

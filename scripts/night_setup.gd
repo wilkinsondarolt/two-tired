@@ -14,6 +14,9 @@ enum Feeding { FORMULA, BOTH, BREAST }
 
 const PARENT_NAMES: Array[String] = ["Sam", "Alex"]
 const CAT_NAMES: Array[String] = ["Mango", "Pixel"]
+## To flip through with a gamepad, which can't type.
+const PARENT_IDEAS: Array[String] = ["Sam", "Alex", "Robin", "Jo", "Kim", "Charlie", "Noa", "Max", "Ari", "Lee"]
+const CAT_IDEAS: Array[String] = ["Mango", "Pixel", "Biscuit", "Noodle", "Olive", "Pickle", "Toast", "Waffle", "Miso", "Beans"]
 const NAME_LENGTH := 10
 const SAVE := "user://names.cfg"
 
@@ -52,6 +55,8 @@ func cat_look(i: int) -> Dictionary:
 
 func save_family() -> void:
 	var file := ConfigFile.new()
+	file.set_value("family", "kind", family)
+	file.set_value("family", "feeding", feeding)
 	for i in 2:
 		file.set_value("parents", str(i), parent_name(i))
 		file.set_value("cats", str(i), cat_name(i))
@@ -64,6 +69,8 @@ func load_family() -> void:
 	var file := ConfigFile.new()
 	if file.load(SAVE) != OK:
 		return
+	family = clampi(int(file.get_value("family", "kind", 0)), 0, FAMILIES.size() - 1)
+	feeding = clampi(int(file.get_value("family", "feeding", 0)), 0, Feeding.size() - 1) as Feeding
 	for i in 2:
 		parent_names[i] = str(file.get_value("parents", str(i), PARENT_NAMES[i])).left(NAME_LENGTH)
 		cat_names[i] = str(file.get_value("cats", str(i), CAT_NAMES[i])).left(NAME_LENGTH)
@@ -112,6 +119,17 @@ func switches() -> bool:
 
 func plays_online() -> bool:
 	return online and not is_lone()
+
+
+func feeding_hint() -> String:
+	if not can_breastfeed():
+		return "Formula: a few steps in the kitchen. Nobody here is set to breastfeed."
+	if not breastfeeds():
+		return "Formula: a few steps in the kitchen, and anyone can do it."
+	var who := " or ".join(range(parents().size()).filter(nurses).map(parent_name))
+	if uses_bottles():
+		return "Both: anyone can make a bottle, or %s can sit down and breastfeed." % who
+	return "Breastfeeding: no bottles, but %s has to sit down with the baby." % who
 
 
 func breastfeeds() -> bool:
