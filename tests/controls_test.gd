@@ -59,6 +59,7 @@ func _run() -> void:
 	await _press(KEY_ENTER)
 	await _wait(1.5)
 	_check("Alex naps and calms down", alex.state == Parent.State.RESTING and alex.stress < 50.0)
+	_check("with their eyes closed", alex._eyes[0].scale.y < 1.0 and sam._eyes[0].scale == Vector3.ONE)
 	await _shoot("nap")
 	await _press(KEY_ENTER)
 	_check("Enter gets Alex up", alex.state == Parent.State.FREE)
@@ -87,6 +88,7 @@ func _run() -> void:
 	await _burnouts(sam, alex)
 	await _litter()
 	_facing_the_room()
+	await _baby_sleeps()
 	await _solo()
 	await _breastfeeding()
 	await _lone_parent()
@@ -240,6 +242,17 @@ func _litter() -> void:
 	_check("both boxes in the bin finish the chore", not game.chores.active("litter") and game.score > 0)
 
 
+func _baby_sleeps() -> void:
+	main.play()
+	var game: Game = main.game
+	await _wait(0.3)
+	_check("the baby sleeps while nothing is needed", game.baby.asleep and game.baby._eyes.size() == 2 and game.baby._eyes[0].scale.x < 1.0)
+	await _shoot("baby_asleep")
+	game.chores.add("diaper")
+	await _wait(0.1)
+	_check("and wakes up for a diaper", not game.baby.asleep and game.baby._eyes[0].scale == Vector3.ONE)
+
+
 func _facing_the_room() -> void:
 	var stuck: Array = main.game.stations.filter(func(s: Station) -> bool:
 		return s.kind != "bed" and not House.is_floor(House.to_cell(s.position) + s.edge()))
@@ -324,6 +337,13 @@ func _breastfeeding() -> void:
 	await _press(KEY_E)
 	await _wait(1.0)
 	_check("mom sits down to nurse", mom.state == Parent.State.RESTING and mom.care == "feed")
+	var chair := game.station("rocker")
+	var most := 0.0
+	for i in 20:
+		await _wait(0.1)
+		most = maxf(most, absf(chair.rotation.x))
+	_check("the chair rocks with her", most > 0.08 and absf(chair.rotation.x - mom._model.rotation.x) < 0.03)
+	_check("and stays awake for it", mom._eyes[0].scale == Vector3.ONE)
 	await _shoot("nursing")
 	await _wait(Parent.NURSE_TIME)
 	_check("and the baby is fed", not game.chores.active("feed") and game.score > 0)

@@ -6,9 +6,12 @@ var game: Game
 ## A Station or a Parent.
 var place: Node3D
 var crying := false
+## Nothing on the list is about the baby, so they sleep, in the crib or in arms.
+var asleep := true
 
 var _model: Node3D
 var _mouth: MeshInstance3D
+var _eyes: Array[Node3D] = []
 
 
 func setup(p_game: Game, crib: Station) -> void:
@@ -16,6 +19,7 @@ func setup(p_game: Game, crib: Station) -> void:
 	place = crib
 	_model = Items.build(Items.BABY)
 	add_child(_model)
+	_eyes.assign(_model.find_children("Eye*", "", true, false))
 	_mouth = Props.ball(_model, 0.07, Vector3(-0.33, 0.32, 0), Color("a83248"))
 
 
@@ -49,6 +53,10 @@ func _fed(p: Parent) -> void:
 
 func _process(_delta: float) -> void:
 	crying = game.running and game.chores.baby_is_upset()
+	asleep = not game.chores.baby_needs_something()
+	for eye in _eyes:
+		# Squashed into a thin line, like a closed lid.
+		eye.scale = Vector3(0.3, 0.6, 1.5) if asleep else Vector3.ONE
 	global_position = place.baby_spot()
 	rotation.y = 0.0
 	if place is Parent:

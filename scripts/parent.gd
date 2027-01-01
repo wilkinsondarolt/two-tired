@@ -53,6 +53,7 @@ var _shape: CollisionShape3D
 var _model: Node3D
 var _hands: Array[MeshInstance3D] = []
 var _feet: Array[MeshInstance3D] = []
+var _eyes: Array[MeshInstance3D] = []
 var _held_node: Node3D
 
 
@@ -95,7 +96,7 @@ func _build_model(hair: Color) -> void:
 			Props.pill(_model, 0.09, 0.5, Vector3(x, 1.02, -0.02), hair)
 	for x: float in [-0.11, 0.11]:
 		Props.ball(_model, 0.06, Vector3(x, 1.09, 0.255), Color("b98aa6"), Vector3(1, 0.7, 0.5))
-		Props.ball(_model, 0.042, Vector3(x, 1.14, 0.28), Color("2c2433"))
+		_eyes.append(Props.ball(_model, 0.042, Vector3(x, 1.14, 0.28), Color("2c2433")))
 	for x: float in [-0.33, 0.33]:
 		_hands.append(Props.ball(_model, 0.09, Vector3(x, 0.62, 0.1), Items.SKIN))
 		_feet.append(Props.ball(_model, 0.12, Vector3(x * 0.45, 0.08, 0.03), color.darkened(0.45), Vector3(1, 0.7, 1.4)))
@@ -286,6 +287,11 @@ func care_progress() -> float:
 	return care_time / _care_total() if state == State.RESTING and care else -1.0
 
 
+## Resting, unless the baby is being nursed or rocked.
+func asleep() -> bool:
+	return state == State.RESTING and care_progress() < 0.0
+
+
 func can_nurse() -> bool:
 	return role == "mom" and game.night_setup.breastfeeds()
 
@@ -380,13 +386,15 @@ func _animate(delta: float) -> void:
 				lift = 0.72
 			else:
 				lift = 0.22
-				if seat.kind == "rocker":
-					lean = sin(game.clock * 2.6) * 0.13
+				lean = seat.sway()
 	_model.rotation.x = lerp_angle(_model.rotation.x, lean, minf(1.0, delta * 12.0))
 	var forward := 0.0
 	if state == State.RESTING:
 		forward = 0.85 if seat.kind == "bed" else 0.12
 	_model.position = _facing * forward + Vector3(0, lift, 0)
+	var shut := asleep() or state == State.BURNED_OUT
+	for eye in _eyes:
+		eye.scale = Vector3(1.5, 0.3, 1.0) if shut else Vector3.ONE
 	var shake := sin(game.clock * 22.0) * 0.06 if state == State.WORKING else 0.0
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0

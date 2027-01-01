@@ -27,8 +27,8 @@ static func build(item: int) -> Node3D:
 		BABY:
 			Props.pill(root, 0.17, 0.52, Vector3(0.08, 0.17, 0), Color("ffe38a")).rotation.z = PI / 2
 			Props.ball(root, 0.17, Vector3(-0.25, 0.2, 0), SKIN)
-			Props.ball(root, 0.03, Vector3(-0.27, 0.36, -0.05), Color("2c2433"))
-			Props.ball(root, 0.03, Vector3(-0.27, 0.36, 0.05), Color("2c2433"))
+			for z: float in [-0.05, 0.05]:
+				Props.ball(root, 0.03, Vector3(-0.27, 0.36, z), Color("2c2433")).name = "Eye%d" % int(z > 0)
 			Props.ball(root, 0.06, Vector3(-0.4, 0.22, 0), Color("a86b3c"))
 		DIAPER:
 			Props.box(root, Vector3(0.38, 0.14, 0.3), Vector3(0, 0.08, 0), Color("fbfaf5"), 0.06)

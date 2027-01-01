@@ -100,9 +100,10 @@ func _draw_cats() -> void:
 
 func _draw_baby() -> void:
 	var needs := game.chores.list.filter(func(chore: Chores.Chore) -> bool: return Chores.TYPES[chore.type].baby)
-	if needs.is_empty():
-		return
 	var pos := game.baby.global_position
+	if game.baby.asleep:
+		_draw_snores(_at(pos, 0.5) - Vector2(12, 0))
+		return
 	var spot := _at(pos, 1.0 if game.baby.place is Station else 2.3)
 	spot.y = maxf(spot.y, BELOW_CARDS + 24.0)
 	if game.baby.crying:
@@ -127,15 +128,19 @@ func _draw_parent(p: Parent) -> void:
 		Parent.State.BURNED_OUT:
 			_tag(_at(pos, 0.9), "Burned out", RED)
 		Parent.State.RESTING:
-			if p.care_progress() >= 0.0:
-				_bar(_at(pos, 1.95), 60, p.care_progress(), p.color)
+			if p.asleep():
+				_draw_snores(_at(pos, 1.3))
 			else:
-				for i in 3:
-					var t := fmod(game.clock * 0.6 + i * 0.33, 1.0)
-					_text(_at(pos, 1.3) + Vector2(14 + t * 18, -t * 34), "z", 16 + i * 4, Color(1, 1, 1, 1.0 - t), true)
+				_bar(_at(pos, 1.95), 60, p.care_progress(), p.color)
 		Parent.State.FREE:
 			if p.target and p.target_offer and mine:
 				_draw_prompt(p)
+
+
+func _draw_snores(spot: Vector2) -> void:
+	for i in 3:
+		var t := fmod(game.clock * 0.6 + i * 0.33, 1.0)
+		_text(spot + Vector2(14 + t * 18, -t * 34), "z", 16 + i * 4, Color(1, 1, 1, 1.0 - t), true)
 
 
 func _draw_prompt(p: Parent) -> void:

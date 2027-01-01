@@ -49,7 +49,9 @@ func setup(p_game: Game, p_kind: String, cells: Array[Vector2i]) -> void:
 func _physics_process(delta: float) -> void:
 	if not game.running:
 		return
-	if kind == "warmer" and item != Items.NONE:
+	if kind == "rocker":
+		rotation.x = lerp_angle(rotation.x, sway(), minf(1.0, delta * 12.0))
+	elif kind == "warmer" and item != Items.NONE:
 		_run_warmer(delta)
 	elif kind == "washer" and item == Items.DIRTY_LAUNDRY:
 		timer += delta
@@ -58,6 +60,11 @@ func _physics_process(delta: float) -> void:
 		if timer >= WASH_TIME:
 			_set_item(Items.CLEAN_LAUNDRY)
 			game.sfx.play("ding")
+
+
+## How far the rocking chair, and whoever sits in it, leans right now.
+func sway() -> float:
+	return sin(game.clock * 2.6) * 0.13 if kind == "rocker" and user else 0.0
 
 
 func _run_warmer(delta: float) -> void:
