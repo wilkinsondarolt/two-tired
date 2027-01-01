@@ -21,7 +21,9 @@ const NURSING := {"title": "Breastfeed", "steps": "Take the baby to any seat", "
 ## What "feed" says when the family does both and no bottle is under way yet.
 const EITHER_STEPS := "Bottle, or take the baby to a seat"
 ## The night opens with a fixed order, so every chore is met once.
-const OPENING: Array = [[1.5, "feed"], [13.0, "cats"], [22.0, "laundry"], [38.0, "diaper"], [52.0, "cuddle"], [64.0, "litter"]]
+const OPENING: Array = [[1.5, "feed"], [6.0, "cats"], [22.0, "laundry"], [38.0, "diaper"], [52.0, "cuddle"], [56.0, "litter"]]
+## The cats see to these: the chore starts once they have eaten or been.
+const CAT_MADE: Array[String] = ["cats", "litter"]
 const LATE_PENALTY := 10
 
 var game: Game
@@ -53,7 +55,7 @@ func _physics_process(delta: float) -> void:
 	_time += delta
 	if _opened < OPENING.size():
 		if _time >= OPENING[_opened][0]:
-			add(OPENING[_opened][1])
+			_bring(OPENING[_opened][1])
 			_opened += 1
 	else:
 		_next -= delta
@@ -69,9 +71,17 @@ func _physics_process(delta: float) -> void:
 
 
 func _add_random() -> void:
-	var options := TYPES.keys().filter(func(type: String) -> bool: return type != _last and not active(type))
+	var options := TYPES.keys().filter(func(type: String) -> bool: return type != _last and not active(type) and not game.cats.busy_with(type))
 	if not options.is_empty():
-		add(options.pick_random())
+		_bring(options.pick_random())
+
+
+func _bring(type: String) -> void:
+	if type in CAT_MADE:
+		_last = type
+		game.cats.send(type)
+	else:
+		add(type)
 
 
 func add(type: String) -> void:
@@ -87,8 +97,8 @@ func add(type: String) -> void:
 	if type == "laundry":
 		game.station("hamper").add_laundry()
 	elif type == "cats":
-		game.station("bowl").show_food(false)
-	elif type == "litter":
+		game.station("bowl").fill_bowl(0)
+	elif type == "litter" and not game.litter_soiled():
 		for s in game.stations:
 			if s.kind == "litter":
 				s.soil()
@@ -155,7 +165,7 @@ func complete(type: String, p: Parent) -> void:
 	done += 1
 	p.stats.chores += 1
 	if type == "cats":
-		game.station("bowl").show_food(true)
+		game.station("bowl").fill_bowl(Station.FULL_BOWL)
 	if chore.late:
 		game.add_score(5, p.global_position, "Finally")
 		return

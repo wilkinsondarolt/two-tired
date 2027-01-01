@@ -1,6 +1,7 @@
 class_name Mess
 extends Node3D
 ## A broken vase, or food a cat spilled. Slows down whoever walks through it.
+## Sweeping fills a dustpan, which has to go in a bin.
 
 var game: Game
 ## What was spilled, or NONE for the vase.
@@ -19,6 +20,10 @@ func _ready() -> void:
 				var a := i * 2.4
 				Props.ball(self, 0.26, Vector3(cos(a) * 0.2, 0.03, sin(a) * 0.17), Color("fffaf0"), Vector3(1, 0.16 + i * 0.03, 0.9))
 			_empty(Items.FORMULA)
+		Items.DUSTPAN:
+			for i in 16:
+				var a := i * 2.4
+				Props.ball(self, 0.06, Vector3(cos(a), 0, sin(a)) * sqrt(i / 16.0) * 0.42 + Vector3(0, 0.05, 0), [Color("8a5a34"), Color("e8743b"), Color("fbf3e4")][i % 3], Vector3(1, 0.7, 1))
 		_:
 			_vase()
 
@@ -43,6 +48,8 @@ func _vase() -> void:
 
 
 func offer(p: Parent) -> Offer:
+	if p.held == Items.DUSTPAN:
+		return Offer.no("Empty the dustpan first")
 	if p.held != Items.NONE:
 		return null
 	return Offer.yes("Sweep it up", _clean.bind(p), 1.8)
@@ -50,6 +57,5 @@ func offer(p: Parent) -> Offer:
 
 func _clean(p: Parent) -> void:
 	game.messes.erase(self)
-	game.add_score(5, global_position, "Clean!")
-	p.stats.chores += 1
+	p.hold(Items.DUSTPAN)
 	queue_free()

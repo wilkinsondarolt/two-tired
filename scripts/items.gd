@@ -8,6 +8,7 @@ enum {
 	MILK, # only an icon, for breastfeeding
 	FORMULA, # only ever falls off its shelf
 	LITTER,
+	DUSTPAN, # full of whatever was swept up
 }
 
 const NAMES := {
@@ -15,7 +16,7 @@ const NAMES := {
 	BOTTLE: "Empty bottle", COLD_BOTTLE: "Cold bottle", WARM_BOTTLE: "Warm bottle",
 	DIRTY_BOTTLE: "Used bottle", SPOILED_BOTTLE: "Spoiled bottle",
 	CAT_FOOD: "Cat food", DIRTY_LAUNDRY: "Dirty laundry", CLEAN_LAUNDRY: "Clean laundry", MILK: "Milk", FORMULA: "Formula",
-	LITTER: "Used litter",
+	LITTER: "Used litter", DUSTPAN: "Full dustpan",
 }
 
 ## Set for each night from how the parents look.
@@ -63,6 +64,16 @@ static func build(item: int) -> Node3D:
 			Props.tube(root, 0.06, 0.1, Vector3(0, 0.36, 0), Color("8fbf7f"))
 			for x: float in [-0.07, 0.07]:
 				Props.ball(root, 0.07, Vector3(x, 0.43, 0), Color("71a662"), Vector3(1.1, 0.7, 0.6))
+		DUSTPAN:
+			var pan := Color("5f9fd6")
+			Props.box(root, Vector3(0.42, 0.04, 0.34), Vector3(0, 0.06, 0), pan, 0.015)
+			Props.box(root, Vector3(0.42, 0.14, 0.04), Vector3(0, 0.11, -0.16), pan, 0.015)
+			for x: float in [-0.2, 0.2]:
+				Props.box(root, Vector3(0.04, 0.12, 0.34), Vector3(x, 0.1, 0), pan, 0.015)
+			Props.box(root, Vector3(0.08, 0.05, 0.26), Vector3(0, 0.14, -0.28), pan, 0.02)
+			for i in 8:
+				var a := i * 2.4
+				Props.ball(root, 0.06, Vector3(cos(a) * 0.12, 0.11 + (i % 3) * 0.03, sin(a) * 0.09), [Color("8a5a34"), Color("e8743b"), Color("fbf3e4")][i % 3], Vector3(1, 0.7, 1))
 		DIRTY_LAUNDRY:
 			_laundry(root, Color("8d7f6a"), Color("7a6f86"), Color("6d7f63"))
 		CLEAN_LAUNDRY:

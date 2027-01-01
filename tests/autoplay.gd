@@ -213,7 +213,7 @@ func _goal(game: Game, p: Parent) -> Node3D:
 			return game.station("rocker") if chores.active("cuddle") else game.station("crib")
 		Items.DIAPER:
 			return game.station("table") if chores.active("diaper") else game.station("diapers")
-		Items.DIRTY_DIAPER:
+		Items.DIRTY_DIAPER, Items.DUSTPAN:
 			return game.station("bin")
 		Items.BOTTLE:
 			return game.station("formula") if chores.active("feed") else game.station("rack")

@@ -94,6 +94,8 @@ func _run() -> void:
 	await _spoiled_bottle()
 	await _burnouts(sam, alex)
 	await _litter()
+	await _cat_errands()
+	await _sweeping()
 	_facing_the_room()
 	await _baby_sleeps()
 	await _solo()
@@ -140,7 +142,7 @@ func _counter_cats(sam: Parent) -> void:
 	_check("E shoos the cat and saves the laundry", counter.cat == null and counter.item == Items.CLEAN_LAUNDRY and sam.held == Items.NONE)
 	_check("the saved item slides back", counter._item_node.position.is_equal_approx(counter.item_spot()))
 	await _wait(1.0)
-	_check("the cat is back on the floor", is_zero_approx(cat.position.y) and cat.mood == Cat.Mood.ROAM)
+	_check("the cat is back on the floor", is_zero_approx(cat.position.y) and cat.mood in [Cat.Mood.ROAM, Cat.Mood.ERRAND])
 
 	await _send_cat(counter)
 	await _wait(Cat.PAW_TIME + Dropped.FALL_TIME + 0.2)
@@ -172,6 +174,7 @@ func _counter_cats(sam: Parent) -> void:
 	rack._refresh()
 	for mess: Mess in game.messes.duplicate():
 		mess._clean(sam)
+	sam.hold(Items.NONE)
 	var empty_cat: Cat = await _send_cat(counter)
 	_check("a cat ignores an empty counter", counter.cat == null and empty_cat.mood == Cat.Mood.ROAM)
 
@@ -257,6 +260,76 @@ func _litter() -> void:
 	await _wait(0.1)
 	await _press(KEY_E)
 	_check("both boxes in the bin finish the chore", not game.chores.active("litter") and game.score > 0)
+
+
+func _until(done: Callable) -> bool:
+	for i in 200:
+		if done.call():
+			return true
+		await _wait(0.1)
+	return false
+
+
+func _cat_errands() -> void:
+	main.play()
+	var game: Game = main.game
+	var cats := game.cats._list
+	game.cats._next_prowl = INF
+	game.cats._next = INF
+	game.chores._opened = Chores.OPENING.size()
+	game.chores._next = INF
+	var bowl := game.station("bowl")
+	cats[0].position = House.to_world(Vector2i(9, 8))
+	cats[1].position = House.to_world(Vector2i(12, 7))
+	game.chores._bring("cats")
+	_check("the bowl stays full until the cats come", bowl.stock == Station.FULL_BOWL and not game.chores.active("cats"))
+	await _until(func() -> bool: return cats.all(func(cat: Cat) -> bool: return cat.mood == Cat.Mood.EAT))
+	_check("both cats eat, each from its own dish", cats[0].mood == Cat.Mood.EAT and cats[1].mood == Cat.Mood.EAT and cats[0].position.distance_to(cats[1].position) > 0.4)
+	await _shoot("cats_eat")
+	await _until(func() -> bool: return bowl.stock != Station.FULL_BOWL)
+	_check("one empty dish is no chore yet", bowl.stock in [1, 2] and not game.chores.active("cats") or bowl.stock == 0)
+	_check("the chore comes with the empty bowl", await _until(func() -> bool: return game.chores.active("cats")) and bowl.stock == 0)
+	_check("with no food showing", not bowl._props[0].visible and not bowl._props[1].visible)
+	var sam: Parent = game.parents[0]
+	sam.hold(Items.CAT_FOOD)
+	bowl.offer(sam).act.call()
+	_check("feeding them fills both dishes", bowl.stock == Station.FULL_BOWL and bowl._props[1].visible and bowl._props[1].scale == Station.FOOD_SHAPE)
+
+	var boxes := game.stations.filter(func(s: Station) -> bool: return s.kind == "litter")
+	game.chores._bring("litter")
+	_check("the boxes stay clean until the cats go", not game.litter_soiled() and not game.chores.active("litter"))
+	await _until(func() -> bool: return cats.any(func(cat: Cat) -> bool: return cat.mood == Cat.Mood.DIG))
+	await _wait(0.5)
+	_check("a cat sits in its own box", range(2).any(func(i: int) -> bool: return cats[i].mood == Cat.Mood.DIG and House.to_cell(cats[i].position) == House.to_cell(boxes[i].position)))
+	await _shoot("cats_litter")
+	_check("the chore comes once both have been", await _until(func() -> bool: return game.chores.active("litter")) and boxes[0].stock == 1 and boxes[1].stock == 1)
+	_check("and the cats wander off again", await _until(func() -> bool: return cats.all(func(cat: Cat) -> bool: return cat.mood == Cat.Mood.ROAM and House.is_floor(House.to_cell(cat.position)))))
+
+
+func _sweeping() -> void:
+	main.play()
+	var game: Game = main.game
+	game.cats._next_prowl = INF
+	var sam: Parent = game.parents[0]
+	game.add_mess(House.to_world(Vector2i(3, 3)), Items.CAT_FOOD)
+	game.add_mess(House.to_world(Vector2i(9, 7)))
+	sam.position = game.messes[0].position + Vector3(0, 0, 0.3)
+	await _wait(0.1)
+	await _press(KEY_E)
+	await _wait(2.0)
+	_check("sweeping fills a dustpan, without points yet", sam.held == Items.DUSTPAN and game.messes.size() == 1 and game.score == 0)
+	await _shoot("dustpan")
+	_check("which has to be emptied before the next mess", not game.messes[0].offer(sam).ok)
+	_stand(sam, game.station("bin"), Vector3(0, 0, 1))
+	await _wait(0.1)
+	await _press(KEY_E)
+	_check("the bin takes it and pays", sam.held == Items.NONE and game.score == 5 and sam.stats.chores == 1)
+	var counter: Station = game.stations.filter(func(s: Station) -> bool: return s.kind == "counter")[0]
+	counter._set_item(Items.DUSTPAN)
+	await _send_cat(counter)
+	await _wait(Cat.PAW_TIME + Dropped.FALL_TIME + 0.2)
+	_check("a cat can spill it all again", game.messes.size() == 2 and game.messes[1].of == Items.DUSTPAN)
+	await _shoot("dustpan_spilled")
 
 
 func _baby_sleeps() -> void:
@@ -765,7 +838,7 @@ func _online() -> void:
 	main._on_partner_joined()
 	_check("and hands one back when they return", game.seat == 0 and not game.solo and kim.driven)
 	main._keep_going()
-	await _wait(Online.VERSION + 2.0)
+	await _wait(main.SILENCE + 1.0)
 	_check("silence is explained", "Kim" in game.hud.notice)
 	main._resume()
 	main.game.stop()

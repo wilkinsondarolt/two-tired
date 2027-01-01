@@ -1,20 +1,27 @@
 class_name Cat
 extends Node3D
-## Wanders, sits, climbs the counters to push things off, and now and then
-## picks a fight with the other cat.
+## Wanders, eats, uses its litter box, climbs the counters to push things off,
+## and now and then picks a fight with the other cat.
 
-enum Mood { ROAM, SNEAK, JUMP_UP, PAW, JUMP_DOWN }
+enum Mood { ROAM, SNEAK, JUMP_UP, PAW, JUMP_DOWN, ERRAND, EAT, DIG }
 
 const WALK := 1.5
 const RUN := 4.5
 const SNEAK_SPEED := 2.6
 const JUMP_TIME := 0.35
 const PAW_TIME := 3.5
+const EAT_TIME := 3.0
+const DIG_TIME := 3.0
 const COUNTER_TOP := 0.81
 const SHOO_POINTS := 5
 
 var game: Game
 var cname := ""
+## Which dish and which box are its own.
+var index := 0
+## The chores it still has to cause, and the one it is on: "cats" or "litter".
+var needs: Array[String] = []
+var errand := ""
 var fighting := false
 var mood := Mood.ROAM
 ## The station this cat is after or standing on.
@@ -110,12 +117,17 @@ func _physics_process(delta: float) -> void:
 		_mirror(delta)
 		return
 	match mood:
-		Mood.ROAM, Mood.SNEAK:
+		Mood.ROAM, Mood.SNEAK, Mood.ERRAND:
 			_wander(delta)
 		Mood.JUMP_UP, Mood.JUMP_DOWN:
 			_jump()
 		Mood.PAW:
 			_paw()
+		Mood.EAT:
+			_eat()
+		Mood.DIG:
+			if _mood_time >= DIG_TIME:
+				_finish_errand()
 	_animate()
 
 
@@ -126,6 +138,8 @@ func _mirror(delta: float) -> void:
 		_steps += delta * _speed * 5.0
 	if mood == Mood.PAW and perch:
 		perch.push(paw_progress())
+	elif mood == Mood.EAT and perch:
+		perch.graze(index, minf(1.0, _mood_time / EAT_TIME))
 	_animate()
 
 
@@ -133,6 +147,12 @@ func _wander(delta: float) -> void:
 	if _path.is_empty():
 		if mood == Mood.SNEAK:
 			_climb()
+			return
+		if mood == Mood.ERRAND:
+			if perch:
+				_begin_errand()
+			else:
+				_become(Mood.ROAM)
 			return
 		_pause -= delta
 		if _pause <= 0.0 and not game.cats.hunting():
@@ -148,8 +168,52 @@ func _wander(delta: float) -> void:
 			_steps += delta * _speed * 5.0
 
 
+func run_errand(what: String) -> void:
+	errand = what
+	if what == "cats":
+		perch = game.station("bowl")
+	else:
+		perch = game.stations.filter(func(s: Station) -> bool: return s.kind == "litter")[index]
+	_become(Mood.ERRAND)
+	go_to(_below_perch())
+	_path.append(perch.cat_spot(index))
+	_speed = SNEAK_SPEED
+
+
+func _begin_errand() -> void:
+	if perch.kind == "bowl":
+		var out := perch.edge()
+		_model.rotation.y = atan2(-out.x, -out.y)
+		_become(Mood.EAT)
+	else:
+		_become(Mood.DIG)
+
+
+func _eat() -> void:
+	perch.graze(index, minf(1.0, _mood_time / EAT_TIME))
+	if _mood_time >= EAT_TIME:
+		_finish_errand()
+
+
+## The chore appears once the last cat is done.
+func _finish_errand() -> void:
+	var done := errand
+	errand = ""
+	if done == "cats":
+		perch.fill_bowl(perch.stock & ~(1 << index))
+	else:
+		perch.soil()
+	if not game.cats.busy_with(done):
+		game.chores.add(done)
+	# Back onto open floor first; the box itself is no place to plan a walk from.
+	_path.assign([House.to_world(_below_perch())])
+	perch = null
+	_become(Mood.ERRAND)
+
+
 ## Heads for a station to push something off it.
 func sneak_to(station: Station) -> void:
+	errand = ""
 	perch = station
 	_become(Mood.SNEAK)
 	go_to(_below_perch())
@@ -232,7 +296,17 @@ func _animate() -> void:
 	for i in _legs.size():
 		var side := 1.0 if i in [0, 3] else -1.0
 		_legs[i].position.y = 0.07 + (maxf(0.0, sin(_steps) * side) * 0.07 if not arrived() else 0.0)
-	if mood == Mood.PAW:
+	# Head down in the dish, or bottom down in the box.
+	var tilt := 0.0
+	if mood == Mood.EAT:
+		tilt = 0.3 + sin(game.clock * 9.0) * 0.06
+	elif mood == Mood.DIG:
+		tilt = -0.28
+	_model.rotation.x = tilt
+	if mood == Mood.DIG and _mood_time > DIG_TIME * 0.6:
+		# And cover it up after.
+		_legs[1].position = Vector3(-0.09, 0.1, 0.22 + sin(game.clock * 16.0) * 0.1)
+	elif mood == Mood.PAW:
 		# One front paw taps at the item.
 		var tap := absf(sin(game.clock * 6.0))
 		_legs[1].position = Vector3(-0.12, 0.16 + tap * 0.1, 0.24 + tap * 0.14)

@@ -7,6 +7,9 @@ const WARM_TIME := 6.0
 const SPOIL_TIME := 12.0
 const WASH_TIME := 10.0
 const BOTTLES := 2
+## One dish per cat, one bit each.
+const FULL_BOWL := 3
+const FOOD_SHAPE := Vector3(1, 0.4, 1)
 const SEATS: Array[String] = ["bed", "sofa", "rocker"]
 const REST_RATE := {"bed": 13.0, "sofa": 8.0, "rocker": 5.0}
 
@@ -38,6 +41,8 @@ func setup(p_game: Game, p_kind: String, cells: Array[Vector2i]) -> void:
 	position = middle / cells.size()
 	if kind == "rack":
 		stock = BOTTLES
+	elif kind == "bowl":
+		stock = FULL_BOWL
 	# The bed lies along its wall; everything else turns to face the room.
 	if kind != "bed":
 		_front = House.front(cells[0])
@@ -118,6 +123,8 @@ func offer(p: Parent) -> Offer:
 		"bin":
 			if p.held == Items.LITTER:
 				return Offer.yes("Throw it away", _bin_litter.bind(p))
+			if p.held == Items.DUSTPAN:
+				return Offer.yes("Empty the dustpan", _bin_sweepings.bind(p))
 			if p.held in [Items.DIAPER, Items.DIRTY_DIAPER, Items.CAT_FOOD]:
 				return Offer.yes("Throw it away", p.hold.bind(Items.NONE))
 		"cat_food":
@@ -129,7 +136,7 @@ func offer(p: Parent) -> Offer:
 			if p.held == Items.CAT_FOOD:
 				if game.chores.active("cats"):
 					return Offer.yes("Feed the cats", _feed_cats.bind(p), 0.8)
-				return Offer.no("The bowl is still full")
+				return Offer.no("The bowl is still full" if stock == FULL_BOWL else "They're still eating")
 			return Offer.no("Needs cat food") if game.chores.active("cats") else null
 		"hamper":
 			if stock > 0 and p.held == Items.NONE:
@@ -247,6 +254,12 @@ func _bin_litter(p: Parent) -> void:
 		game.chores.complete("litter", p)
 
 
+func _bin_sweepings(p: Parent) -> void:
+	p.hold(Items.NONE)
+	p.stats.chores += 1
+	game.add_score(5, p.global_position, "Clean!")
+
+
 func soil() -> void:
 	stock = 1
 	_refresh()
@@ -257,9 +270,21 @@ func add_laundry() -> void:
 	_refresh()
 
 
-func show_food(full: bool) -> void:
-	for node in _props:
-		node.visible = full
+func fill_bowl(dishes: int) -> void:
+	stock = dishes
+	_refresh()
+
+
+## A cat's dish going down as `t` goes from 0 to 1.
+func graze(dish: int, t: float) -> void:
+	_props[dish].scale = FOOD_SHAPE * (1.0 - t * 0.7)
+
+
+## Where a cat stands to eat from its dish, or to use the box.
+func cat_spot(which: int) -> Vector3:
+	if kind == "bowl":
+		return to_global(Vector3(-0.23 + which * 0.46, 0, 0.66))
+	return position + Vector3(0, 0.1, 0)
 
 
 ## The item a cat could knock off right now, or NONE.
@@ -337,6 +362,10 @@ func _refresh() -> void:
 	if kind in ["rack", "hamper"]:
 		for i in _props.size():
 			_props[i].visible = i < stock
+	elif kind == "bowl":
+		for i in _props.size():
+			_props[i].visible = stock & (1 << i) != 0
+			_props[i].scale = FOOD_SHAPE
 	elif kind == "litter":
 		for node in _props:
 			node.visible = stock > 0

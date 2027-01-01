@@ -170,7 +170,6 @@ func _apply_things(things: Array) -> void:
 		chore.late = what[1][i][2]
 		chore.left = things[2][i]
 		game.chores.list.append(chore)
-	game.station("bowl").show_food(not game.chores.active("cats"))
 	_apply_loose(what[2], what[3])
 	game.baby.place = game.parents[what[4][1]] if what[4][0] else game.stations[what[4][1]]
 

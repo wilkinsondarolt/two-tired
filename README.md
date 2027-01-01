@@ -45,12 +45,12 @@ Each card on the to-do list shows its next step in bold, and everything on a tim
 | Change diaper | Baby to the changing table, then a clean diaper. Bin the dirty one: holding it is stressful. |
 | Rock to sleep | Carry the baby to the rocking chair, sit, and stay 5 seconds |
 | Laundry | Basket, washer, wardrobe |
-| Feed the cats | Cat food, bowl. Hungry cats fight sooner. |
-| Scoop the litter | Both litter boxes, then a bin. One bag holds both. |
+| Feed the cats | Cat food, bowl. It comes up once both cats have emptied their dish. Hungry cats fight sooner. |
+| Scoop the litter | Both litter boxes, then a bin. One bag holds both. It comes up once each cat has used its box. |
 
 - **Late chores** cost points and stay on the list. The baby starts crying when a baby chore is running out.
 - **Cat fights** stress everyone. Leave one too long and something breaks, which also wakes the baby.
-- **Cats climb** onto the kitchen counters, the bottle rack and warmer, and the formula, cat food and diaper shelves, and push things off. A tag with the cat's name shows how long you have; press Use there to shoo it, even with full hands. Fallen bottles and laundry have to be washed again, and cat food and formula spill into a mess to sweep. Counters with nothing on them are safe.
+- **Cats climb** onto the kitchen counters, the bottle rack and warmer, and the formula, cat food and diaper shelves, and push things off. A tag with the cat's name shows how long you have; press Use there to shoo it, even with full hands. Fallen bottles and laundry have to be washed again, and cat food and formula spill into a mess. Sweep it up and empty the dustpan in a bin. Counters with nothing on them are safe.
 - **Stress** always climbs, faster with crying, fights and late chores. Nap (bed), sit (sofa, rocking chair), or hug with empty hands. Crying and fights halve the rest you get, unless you are holding the baby.
 - **Burning out** knocks a parent out for 7 seconds and costs 40 points. The other parent can take the baby from them. Both out at once ends the night.
 

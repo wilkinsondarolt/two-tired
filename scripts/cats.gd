@@ -1,6 +1,7 @@
 class_name Cats
 extends Node
-## Decides when the cats fight, and when one climbs up to push things off.
+## Decides when the cats fight, when one climbs up to push things off, and when
+## they go to their bowl or litter box.
 
 const FIRST_FIGHT := 32.0
 const GAP := Vector2(26.0, 40.0)
@@ -32,6 +33,7 @@ func setup(p_game: Game) -> void:
 func _add(i: int) -> void:
 	var cat := Cat.new()
 	game.world.add_child(cat)
+	cat.index = i
 	cat.setup(game, game.night_setup.cat_name(i), game.night_setup.cat_look(i), House.CAT_STARTS[i])
 	_list.append(cat)
 
@@ -40,6 +42,18 @@ func pose(spots: Array) -> void:
 	for i in _list.size():
 		_list[i].position = spots[i]
 		_list[i]._model.rotation.y = 0.7 if i == 0 else -0.6
+
+
+## Each cat empties its own dish ("cats") or uses its own box ("litter").
+func send(errand: String) -> void:
+	if busy_with(errand):
+		return
+	for cat in _list:
+		cat.needs.append(errand)
+
+
+func busy_with(errand: String) -> bool:
+	return _list.any(func(cat: Cat) -> bool: return cat.errand == errand or cat.needs.has(errand))
 
 
 func hunting() -> bool:
@@ -53,6 +67,9 @@ func _physics_process(delta: float) -> void:
 		if _list[0].arrived() and _list[1].arrived():
 			_start_fight()
 		return
+	for cat in _list:
+		if cat.needs and cat.mood == Cat.Mood.ROAM:
+			cat.run_errand(cat.needs.pop_front())
 	# Hungry cats are grumpy cats.
 	_next -= delta * (2.0 if game.chores.is_late("cats") else 1.0)
 	_prowl(delta)

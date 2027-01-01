@@ -4,7 +4,7 @@ extends Node3D
 ## mess or waits on the floor to be picked up.
 
 const FALL_TIME := 0.45
-const SPILLS: Array[int] = [Items.CAT_FOOD, Items.FORMULA]
+const SPILLS: Array[int] = [Items.CAT_FOOD, Items.FORMULA, Items.DUSTPAN]
 ## What an item turns into on the floor; anything else stays as it was.
 const AFTER_FALL := {
 	Items.BOTTLE: Items.DIRTY_BOTTLE, Items.COLD_BOTTLE: Items.DIRTY_BOTTLE,
