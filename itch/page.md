@@ -3,47 +3,78 @@
 ## Settings
 
 - **Title:** Two Tired
+- **Project URL:** `two-tired`
 - **Short description:** Couch co-op chaos for two parents, one newborn and two cats.
+- **Classification:** Games
 - **Kind of project:** HTML
+- **Release status:** Released
+- **Pricing:** $0 or donate, default suggested amount
+- **Upload:** `build/two-tired-web.zip`, ticked as "This file will be played in the browser". The Windows, macOS and Linux zips are optional downloads.
+- **Embed:** Embed in page, manual size 960 × 540, with only the fullscreen button ticked. The game asks for fullscreen itself when the night starts, so "Click to launch in fullscreen" isn't needed; the button is the way back in after Esc leaves it. Leave "Mobile friendly" off, the game needs a keyboard or gamepad.
 - **Genre:** Action
-- **Tags:** Co-op, Cats, Funny, Casual, 3D, Family
+- **Tags:** Co-op, Cats, Funny, Casual, 3D, Cute, Family
+- **App store links, custom noun:** blank
+- **Community:** Comments
+- **Visibility:** Draft, then Public after a test night on the draft page (sound, gamepad, fullscreen button)
+
+Metadata tab, after saving:
+
 - **Players:** 1 to 2, local multiplayer
 - **Inputs:** Keyboard, Gamepad (any)
 - **Average session:** A few minutes
 - **Language:** English
-- **Embed:** Click to launch in fullscreen. Leave "Mobile friendly" off, the game needs a keyboard or gamepad.
+
+## Images
+
+- **Cover:** `cover.png`
+- **Screenshots, in order:** `1-cat-fight.png`, `5-busy-morning.png`, `3-cat-on-counter.png`, `2-nap-and-litter.png`, `6-title.png`
+- **Trailer:** none yet
+
+## AI disclosure
+
+Yes, with **Code** and **Text & Dialog** ticked. Graphics and Sounds stay unticked because the statement explains how they were made.
+
+> Two Tired was made with the help of an AI coding assistant.
+>
+> I came up with the game, directed the design, and decided what went in.
+>
+> The assistant wrote code and in-game text from my direction.
+>
+> The 3D models and sound effects are built by that code: no image, 3D, or audio generators were used.
 
 ## Description
 
-**One newborn. Two cats. Eight hours until morning.**
+Paste into the editor's HTML view.
 
-It's ten at night and the baby is finally asleep. It won't last. Two Tired is a couch co-op game about getting through one night together: warm the bottle, change the diaper, do the laundry, scoop the litter, and stop the cats from wrecking the kitchen. Somewhere in there, try to sit down.
+```html
+<p><strong>One newborn. Two cats. Eight hours until morning.</strong></p>
+<p>It's ten at night and the baby is finally asleep. It won't last.</p>
+<p>Two Tired is a couch co-op game about getting through one night together: warm the bottle, change the diaper, do the laundry, scoop the litter, and stop the cats from wrecking the kitchen. Somewhere in there, try to sit down.</p>
+<p>A night takes four minutes.</p>
 
-A night takes four minutes.
+<h2>What you're up against</h2>
+<ul>
+<li><strong>A to-do list that keeps growing.</strong> Late chores cost points, and a baby left waiting starts to cry.</li>
+<li><strong>Two cats with opinions.</strong> They fight, and they climb the counters to push things off. Shoo them in time or clean up after them.</li>
+<li><strong>Your own stress.</strong> It always climbs. Nap, sit down or hug before you burn out. If you both burn out at once, the night is over.</li>
+</ul>
 
-**What you're up against**
+<h2>Make it your family</h2>
+<ul>
+<li>Play as mom and dad, two moms, two dads, or a solo parent for the hard mode</li>
+<li>Choose formula or breastfeeding, which play differently</li>
+<li>Share one screen with a friend, or play alone and switch between both parents</li>
+<li>Name the parents and the cats after your own</li>
+</ul>
 
-- **A to-do list that keeps growing.** Late chores cost points, and a baby left waiting starts to cry.
-- **Two cats with opinions.** They fight, and they climb the counters to push things off. Shoo them in time or clean up after them.
-- **Your own stress.** It always climbs. Nap, sit down or hug before you burn out. If you both burn out at once, the night is over.
-
-**Make it your family**
-
-- Mom and dad, two moms, two dads, or a solo parent for the hard mode
-- Formula or breastfeeding, which play differently
-- Two players on one screen, or one player switching between both parents
-- Name the parents and the cats after your own
-
-**Controls**
-
-| | Move | Use | Dash |
-|---|---|---|---|
-| Parent 1 | W A S D | E or Space | Q |
-| Parent 2 | Arrows | Enter | Shift |
-| Gamepad | Stick or D-pad | A | B, X or RB |
-
-Tap Use once to start a longer job; it carries on until you move. Playing alone, Tab (Y or LB) switches parent. Esc pauses and M mutes.
-
-With one gamepad, it plays parent 2. With two, each parent gets one. Press Y on the title screen to swap.
-
-Made with Godot. Made with AI assistance; see the AI disclosure for details.
+<h2>Controls</h2>
+<ul>
+<li><strong>Parent 1:</strong> WASD to move, E or Space to use, Q to dash</li>
+<li><strong>Parent 2:</strong> Arrows to move, Enter to use, Shift to dash</li>
+<li><strong>Gamepad:</strong> Stick or D-pad to move, A to use, B, X or RB to dash</li>
+<li><strong>Playing both parents alone:</strong> Tab, Y or LB to switch</li>
+<li><strong>Esc, P or Start</strong> pauses, <strong>M</strong> mutes</li>
+</ul>
+<p>Tap Use once to start a longer job. It carries on until you move.</p>
+<p>One gamepad plays parent 2. With two, each parent gets one. Press Y on the title screen to swap.</p>
+```
