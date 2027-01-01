@@ -126,10 +126,10 @@ func feeding_hint() -> String:
 		return "Formula: a few steps in the kitchen. Nobody here is set to breastfeed."
 	if not breastfeeds():
 		return "Formula: a few steps in the kitchen, and anyone can do it."
-	var who := " or ".join(range(parents().size()).filter(nurses).map(parent_name))
+	var who := (" %s " % tr("or")).join(range(parents().size()).filter(nurses).map(parent_name))
 	if uses_bottles():
-		return "Both: anyone can make a bottle, or %s can sit down and breastfeed." % who
-	return "Breastfeeding: no bottles, but %s has to sit down with the baby." % who
+		return tr("Both: anyone can make a bottle, or %s can sit down and breastfeed.") % who
+	return tr("Breastfeeding: no bottles, but %s has to sit down with the baby.") % who
 
 
 func breastfeeds() -> bool:

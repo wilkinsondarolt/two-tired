@@ -10,6 +10,8 @@ var family_button: Button
 var column: VBoxContainer
 var pads_label: Label
 var touch_button: Button
+## Named after the language it switches to.
+var language_button: Button
 
 var _main: Node
 var _font: Font
@@ -51,23 +53,31 @@ func setup(main: Node, choice: NightSetup) -> void:
 	_way("online", "Online", "Needs two parents" if lone else "Each on your own device", lone)
 	pads_label = _say(column, "", 15, Color("cfc4ee"))
 	pads_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	var row := GridContainer.new()
+	row.add_theme_constant_override("h_separation", 8)
+	row.add_theme_constant_override("v_separation", 8)
 	column.add_child(row)
 	_small(row, "How to play", main._show_help)
 	if OS.has_feature("web") or DisplayServer.is_touchscreen_available():
-		touch_button = _small(row, "Touch: %s" % ("on" if Touch.on else "off"), func() -> void:
+		touch_button = _small(row, "Touch: on" if Touch.on else "Touch: off", func() -> void:
 			Touch.choose(not Touch.on)
 			main._show_title()
 			main._title.touch_button.grab_focus())
 	if main.offers_fullscreen():
 		_small(row, "Full screen", main.toggle_fullscreen)
+	language_button = _small(row, "English" if Lang.is_portuguese() else "Português", func() -> void:
+		Lang.switch()
+		# The letters on the nursery wall change too.
+		main.game.posing = false
+		main._show_title()
+		main._title.language_button.grab_focus())
 	if not OS.has_feature("web"):
 		_small(row, "Quit", get_tree().quit)
+	row.columns = 2 if row.get_child_count() == 4 else row.get_child_count()
 	_family(choice)
 	var last: Button = ways.alone if ways.online.disabled else ways.online
 	last.focus_neighbor_bottom = last.get_path_to(row.get_child(0))
-	for button: Button in row.get_children():
+	for button: Button in row.get_children().slice(0, row.columns):
 		button.focus_neighbor_top = button.get_path_to(last)
 
 
@@ -163,7 +173,7 @@ func _family(choice: NightSetup) -> void:
 	corner.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	corner.add_theme_constant_override("margin_right", 40)
 	corner.add_theme_constant_override("margin_bottom", 36)
-	family_button = _card(corner, "Our family", "%s and %s" % [", ".join(names.slice(0, -1)), names[-1]], _main._show_family)
+	family_button = _card(corner, "Our family", tr("%s and %s") % [", ".join(names.slice(0, -1)), names[-1]], _main._show_family)
 	family_button.custom_minimum_size.x = 340
 	for key: String in ways:
 		ways[key].focus_neighbor_right = ways[key].get_path_to(family_button)

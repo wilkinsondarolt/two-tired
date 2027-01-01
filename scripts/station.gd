@@ -6,6 +6,7 @@ extends Node3D
 const WARM_TIME := 6.0
 const SPOIL_TIME := 12.0
 const WASH_TIME := 10.0
+const DRY_TIME := 10.0
 const BOTTLES := 2
 ## One dish per cat, one bit each.
 const FULL_BOWL := 3
@@ -43,8 +44,8 @@ func setup(p_game: Game, p_kind: String, cells: Array[Vector2i]) -> void:
 		stock = BOTTLES
 	elif kind == "bowl":
 		stock = FULL_BOWL
-	# The bed lies along its wall; everything else turns to face the room.
-	if kind != "bed":
+	# The long ones lie along their wall; everything else turns to face the room.
+	if kind not in ["bed", "tub"]:
 		_front = House.front(cells[0])
 	rotation.y = atan2(_front.x, _front.y)
 	StationLook.build(self)
@@ -63,6 +64,13 @@ func _physics_process(delta: float) -> void:
 		if _drum:
 			_drum.rotation.z += delta * 9.0
 		if timer >= WASH_TIME and not game.puppet:
+			_set_item(Items.WET_LAUNDRY)
+			game.sfx.play("ding")
+	elif kind == "dryer" and item == Items.WET_LAUNDRY:
+		timer += delta
+		if _drum:
+			_drum.rotation.z -= delta * 7.0
+		if timer >= DRY_TIME and not game.puppet:
 			_set_item(Items.CLEAN_LAUNDRY)
 			game.sfx.play("ding")
 
@@ -88,6 +96,8 @@ func _run_warmer(delta: float) -> void:
 func offer(p: Parent) -> Offer:
 	if user and user != p:
 		return Offer.no("Taken")
+	if cat and cat.napping():
+		return Offer.yes("Wake %s", cat.wake, 0.0, cat.cname)
 	if cat:
 		return Offer.yes("Shoo the cat", cat.shoo.bind(p))
 	if not game.night_setup.uses_bottles() and kind in ["rack", "formula", "warmer", "sink"]:
@@ -152,6 +162,15 @@ func offer(p: Parent) -> Offer:
 				return Offer.yes("Start a wash", _put.bind(p))
 			if item == Items.DIRTY_LAUNDRY:
 				return Offer.no("Still washing")
+			if p.held == Items.NONE and item == Items.WET_LAUNDRY:
+				return Offer.yes("Take the laundry", _take.bind(p))
+		"dryer":
+			if p.held == Items.WET_LAUNDRY and item == Items.NONE:
+				return Offer.yes("Start the dryer", _put.bind(p))
+			if p.held == Items.DIRTY_LAUNDRY:
+				return Offer.no("Wash it first")
+			if item == Items.WET_LAUNDRY:
+				return Offer.no("Still drying")
 			if p.held == Items.NONE and item == Items.CLEAN_LAUNDRY:
 				return Offer.yes("Take the laundry", _take.bind(p))
 		"wardrobe":
@@ -159,6 +178,8 @@ func offer(p: Parent) -> Offer:
 				return Offer.yes("Fold and put away", _store_laundry.bind(p), 2.0)
 			if p.held == Items.DIRTY_LAUNDRY:
 				return Offer.no("Wash it first")
+			if p.held == Items.WET_LAUNDRY:
+				return Offer.no("Dry it first")
 	return null
 
 
@@ -349,7 +370,9 @@ func _set_item(value: int) -> void:
 	if _item_node:
 		_item_node.queue_free()
 		_item_node = null
-	if item != Items.NONE and kind != "washer":
+	if kind == "dryer":
+		_refresh()
+	elif item != Items.NONE and kind != "washer":
 		_item_node = Items.build(item)
 		_item_node.position = item_spot()
 		add_child(_item_node)
@@ -362,6 +385,8 @@ func _refresh() -> void:
 	if kind in ["rack", "hamper"]:
 		for i in _props.size():
 			_props[i].visible = i < stock
+	elif kind == "dryer":
+		_props[0].visible = item != Items.NONE
 	elif kind == "bowl":
 		for i in _props.size():
 			_props[i].visible = stock & (1 << i) != 0
@@ -386,6 +411,8 @@ func progress() -> float:
 		return timer / WARM_TIME
 	if kind == "washer" and item == Items.DIRTY_LAUNDRY:
 		return timer / WASH_TIME
+	if kind == "dryer" and item == Items.WET_LAUNDRY:
+		return timer / DRY_TIME
 	return -1.0
 
 

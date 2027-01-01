@@ -18,8 +18,11 @@ func _init(p_game: Game) -> void:
 
 ## Host side: notes the sounds and pop-ups, to pass them on.
 func listen() -> void:
-	game.sfx.played.connect(func(clip: String) -> void: _note([clip]))
-	game.hud.popped.connect(func(pos: Vector3, text: String, color: Color) -> void: _note([pos, text, color]))
+	var hear := func(clip: String) -> void: _note([clip])
+	game.sfx.played.connect(hear)
+	# The sounds outlive the night.
+	game.tree_exiting.connect(func() -> void: game.sfx.played.disconnect(hear))
+	game.hud.popped.connect(func(pos: Vector3, text: String, color: Color, who: String, points: int) -> void: _note([pos, text, color, who, points]))
 
 
 func _note(event: Array) -> void:
@@ -93,7 +96,7 @@ func apply(moment: Array) -> void:
 		if event.size() == 1:
 			game.sfx.play(event[0])
 		else:
-			game.hud.popup(event[0], event[1], event[2])
+			game.hud.popup(event[0], event[1], event[2], event[3], event[4])
 
 
 func _apply_parent(p: Parent, s: Array) -> void:

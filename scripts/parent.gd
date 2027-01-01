@@ -44,7 +44,7 @@ var work_left := 0.0
 var work_total := 0.0
 var work_text := ""
 var seat: Station
-## Time spent on the current seated baby care ("feed" or "cuddle").
+## Time spent on the current seated baby care ("feed", "burp" or "cuddle").
 var care := ""
 var care_time := 0.0
 var stats := {"chores": 0, "fights": 0, "burnouts": 0}
@@ -261,6 +261,11 @@ func _pick_target() -> void:
 			best = score
 			target = thing
 			target_offer = here
+	# A full baby comes before putting them down, but not before a cat.
+	var burp := game.baby.offer(self)
+	if burp and not (target is Fight or target is Station and target.cat and not target.cat.napping()):
+		target = game.baby
+		target_offer = burp
 
 
 func _interact() -> void:
@@ -345,6 +350,8 @@ func _care_for_baby(delta: float) -> void:
 	var now := ""
 	if can_nurse() and game.chores.active("feed"):
 		now = "feed"
+	elif game.chores.active("burp"):
+		now = "burp"
 	elif seat.kind == "rocker" and game.chores.active("cuddle"):
 		now = "cuddle"
 	if now != care:
@@ -354,20 +361,27 @@ func _care_for_baby(delta: float) -> void:
 		return
 	care_time += delta
 	if care_time >= _care_total():
-		game.chores.complete(care, self)
+		if care == "burp":
+			game.baby.burped(self)
+		else:
+			game.chores.complete(care, self)
 		care = ""
 
 
 func _care_total() -> float:
-	return NURSE_TIME if care == "feed" else ROCK_TIME
+	return {"feed": NURSE_TIME, "burp": Baby.BURP_TIME}.get(care, ROCK_TIME)
 
 
-## 0..1 while nursing or rocking the baby, or -1.
+## 0..1 while nursing, burping or rocking the baby, or -1.
 func care_progress() -> float:
 	return care_time / _care_total() if state == State.RESTING and care else -1.0
 
 
-## Resting, unless the baby is being nursed or rocked.
+func burping() -> bool:
+	return held == Items.BABY and (care == "burp" and state == State.RESTING or state == State.WORKING and game.chores.active("burp"))
+
+
+## Resting, unless the baby is being nursed, burped or rocked.
 func asleep() -> bool:
 	return state == State.RESTING and care_progress() < 0.0
 
@@ -448,6 +462,9 @@ func offer(other: Parent) -> Offer:
 
 
 func baby_spot() -> Vector3:
+	if burping():
+		# Up against the shoulder, with a little bounce.
+		return _model.to_global(Vector3(0.1, 0.84 + absf(sin(game.clock * 9.0)) * 0.05, 0.34))
 	return _model.to_global(Vector3(0, 0.66, 0.36))
 
 

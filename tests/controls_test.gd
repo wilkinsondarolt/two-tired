@@ -33,6 +33,7 @@ func _run() -> void:
 
 	# The cats climb only when _counter_cats asks them to.
 	main.game.cats._next_prowl = INF
+	main.game.cats._next_nap = INF
 	var sam: Parent = main.game.parents[0]
 	var alex: Parent = main.game.parents[1]
 	var sam_from := sam.position
@@ -96,6 +97,9 @@ func _run() -> void:
 	await _litter()
 	await _cat_errands()
 	await _sweeping()
+	await _drying()
+	await _burping()
+	await _cat_nap()
 	_facing_the_room()
 	await _baby_sleeps()
 	await _solo()
@@ -110,6 +114,8 @@ func _run() -> void:
 	await _gamepads()
 	await _touch()
 	await _online()
+	_words()
+	await _portuguese()
 	_finish()
 
 
@@ -332,6 +338,115 @@ func _sweeping() -> void:
 	await _shoot("dustpan_spilled")
 
 
+func _drying() -> void:
+	main.play()
+	var game: Game = main.game
+	game.cats._next_prowl = INF
+	var sam: Parent = game.parents[0]
+	var washer := game.station("washer")
+	var dryer := game.station("dryer")
+	game.chores.add("laundry")
+	game.station("hamper")._take_laundry(sam)
+	_check("the dryer doesn't take dirty laundry", not dryer.offer(sam).ok)
+	washer.offer(sam).act.call()
+	washer.timer = Station.WASH_TIME - 0.05
+	await _wait(0.2)
+	_check("the washer gives wet laundry", washer.item == Items.WET_LAUNDRY and game.chores.step("laundry") == 2)
+	washer.offer(sam).act.call()
+	_check("which can't go in the wardrobe", sam.held == Items.WET_LAUNDRY and not game.station("wardrobe").offer(sam).ok)
+	await _shoot("wet_laundry")
+	_stand(sam, dryer, Vector3(0, 0, 1))
+	await _wait(0.1)
+	await _press(KEY_E)
+	_check("the dryer takes it", dryer.item == Items.WET_LAUNDRY and dryer._props[0].visible and sam.held == Items.NONE)
+	await _wait(3.0)
+	_check("and takes time to dry", dryer.progress() > 0.2 and not dryer.offer(sam).ok)
+	await _shoot("drying")
+	dryer.timer = Station.DRY_TIME - 0.05
+	await _wait(0.2)
+	_check("then it's dry", dryer.item == Items.CLEAN_LAUNDRY and game.chores.step("laundry") == 3)
+	await _shoot("dry")
+	await _press(KEY_E)
+	_check("E takes it", sam.held == Items.CLEAN_LAUNDRY and not dryer._props[0].visible)
+	game.station("wardrobe").offer(sam).act.call()
+	_check("and the wardrobe finishes the chore", not game.chores.active("laundry") and game.score > 0)
+
+
+func _cat_nap() -> void:
+	main.play()
+	var game: Game = main.game
+	var sam: Parent = game.parents[0]
+	game.cats._next_prowl = INF
+	game.cats._next = 99.0
+	game.chores._opened = Chores.OPENING.size()
+	game.chores._next = INF
+	game.cats._next_nap = 0.0
+	_check("a cat picks the sofa for a nap", await _until(func() -> bool: return game.cats._list.any(func(each: Cat) -> bool: return each.napping())))
+	var cat: Cat = game.cats._list.filter(func(each: Cat) -> bool: return each.napping())[0]
+	var seat := cat.perch
+	await _wait(0.5)
+	_check("curled up with its eyes closed", seat.kind == "sofa" and seat.cat == cat and cat._eyes[0].scale.y < 0.5 and cat.position.y > 0.4)
+	await _shoot("cat_nap")
+	_stand(sam, seat, Vector3(0, 0, 1))
+	await _wait(0.1)
+	_check("its seat is taken", sam.target_offer.text == "Wake %s" % cat.cname)
+	var other: Station = game.stations.filter(func(s: Station) -> bool: return s.kind == "sofa" and s != seat)[0]
+	_check("but the other one is free", other.offer(sam).text == "Sit down")
+	var score := game.score
+	await _press(KEY_E)
+	await _wait(1.0)
+	_check("waking it frees the seat, for no points", seat.cat == null and game.score == score and cat.mood == Cat.Mood.ROAM and cat._eyes[0].scale == Vector3.ONE)
+	cat.position = House.to_world(House.to_cell(seat.position) + seat.edge())
+	cat.nap_on(seat)
+	_check("left alone, it gets up by itself", await _until(func() -> bool: return cat.napping()) and await _until(func() -> bool: return cat.mood == Cat.Mood.ROAM or cat._nap_left <= 0.0))
+	await _wait(0.6)
+	_check("and leaves the sofa", seat.cat == null and is_zero_approx(cat.position.y))
+
+
+func _burping() -> void:
+	main.choice = NightSetup.new()
+	main.play()
+	var game: Game = main.game
+	game.cats._next_prowl = INF
+	game.chores._opened = Chores.OPENING.size()
+	game.chores._next = INF
+	var sam: Parent = game.parents[0]
+	var crib := game.station("crib")
+	game.chores.add("feed")
+	sam.hold(Items.WARM_BOTTLE)
+	crib.offer(sam).act.call()
+	_check("a fed baby needs a burp", game.chores.active("burp") and not game.chores.active("feed"))
+	sam.hold(Items.NONE)
+	_stand(sam, crib, Vector3(0, 0, 1))
+	await _wait(0.1)
+	_check("and doesn't sleep before it", not game.baby.asleep)
+	await _press(KEY_E)
+	await _wait(0.1)
+	_check("holding them offers it, even next to the crib", sam.held == Items.BABY and sam.target_offer.text == "Burp the baby" and game.chores.step("burp") == 1)
+	await _shoot("burp_prompt")
+	await _press(KEY_E)
+	await _wait(1.0)
+	_check("patting takes a moment", sam.burping() and game.chores.active("burp"))
+	await _shoot("burping")
+	await _wait(1.8)
+	_check("then they burp and settle", not game.chores.active("burp") and game.baby.asleep and sam.stats.chores == 2)
+	await _shoot("burped")
+	await _press(KEY_E)
+	_check("and can be laid down", sam.held == Items.NONE and game.baby.place == crib)
+	var counter: Station = game.stations.filter(func(s: Station) -> bool: return s.kind == "counter")[0]
+	counter._set_item(Items.CLEAN_LAUNDRY)
+	game.chores.add("burp")
+	game.baby.move_to(sam)
+	await _send_cat(counter)
+	_stand(sam, counter, Vector3(0, 0, 1))
+	await _wait(0.1)
+	_check("a cat still comes first", sam.target_offer.text == "Shoo the cat")
+	_check("and a burp never comes up by itself", range(50).all(func(_i: int) -> bool:
+		game.chores.list.clear()
+		game.chores._add_random()
+		return not game.chores.active("burp")))
+
+
 func _baby_sleeps() -> void:
 	main.play()
 	var game: Game = main.game
@@ -345,7 +460,7 @@ func _baby_sleeps() -> void:
 
 func _facing_the_room() -> void:
 	var stuck: Array = main.game.stations.filter(func(s: Station) -> bool:
-		return s.kind != "bed" and not House.is_floor(House.to_cell(s.position) + s.edge()))
+		return s.kind not in ["bed", "tub"] and not House.is_floor(House.to_cell(s.position) + s.edge()))
 	_check("no furniture faces a wall", stuck.is_empty())
 
 
@@ -515,6 +630,7 @@ func _breastfeeding() -> void:
 	await _shoot("nursing")
 	await _wait(Parent.NURSE_TIME)
 	_check("and the baby is fed", not game.chores.active("feed") and game.score > 0)
+	_check("then burped in the same seat", await _until(func() -> bool: return not game.chores.active("burp")) and mom.state == Parent.State.RESTING)
 
 
 func _both_ways() -> void:
@@ -549,7 +665,7 @@ func _both_ways() -> void:
 	mom.offer(dad).act.call()
 	_check("dad's bottle can finish the feed", not game.chores.active("feed") and dad.held == Items.DIRTY_BOTTLE and game.chores.done == 1)
 	await _wait(0.2)
-	_check("which ends the breastfeeding", mom.care == "")
+	_check("which leaves mom the burping", mom.care == "burp")
 	game.chores.add("feed")
 	await _wait(Parent.NURSE_TIME + 0.5)
 	_check("the next one can be all mom's", not game.chores.active("feed") and game.chores.done == 2)
@@ -1035,3 +1151,139 @@ func _shoot(label: String) -> void:
 	if shots:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [shots, label])
+
+
+## Every word the code shows is in the Portuguese list, and nothing in that
+## list is left over.
+func _words() -> void:
+	var code := ""
+	for file in DirAccess.get_files_at("res://scripts"):
+		if file.ends_with(".gd") and file != "lang.gd":
+			code += FileAccess.get_file_as_string("res://scripts/" + file)
+	var shown := RegEx.create_from_string("(?:Offer\\.(?:yes|no)|tr|popup|_pause|_open|_say|_label|_button|_small|_way|_card|_block|add_score|complete)\\((?:[^\"\\n]*, )?\"([^\"]*[A-Za-z]{2}[^\"]*)\"")
+	var missing: Array[String] = []
+	for found in shown.search_all(code):
+		var text := found.get_string(1).c_unescape()
+		if not Lang.PT.has(text) and not Lang.PT_MOODS.has(text) and not text in ["Two Tired", "together", "alone", "online", "burp", "feed", "diaper", "laundry", "cats", "litter", "English"]:
+			missing.append(text)
+	for chore: String in Chores.TYPES:
+		missing.append_array([Chores.TYPES[chore].title, Chores.TYPES[chore].steps].filter(func(text: String) -> bool: return not Lang.PT.has(text)))
+	_check("everything shown has Portuguese words %s" % [missing], missing.is_empty())
+	var unused := (Lang.PT.keys() + Lang.PT_MOODS.keys()).filter(func(text: String) -> bool: return not code.contains("\"%s\"" % text.replace("\n", "\\n")))
+	_check("and no words are left over %s" % [unused], unused.is_empty())
+	var odd := Lang.PT.keys().filter(func(text: String) -> bool: return text.count("%") != Lang.PT[text].count("%"))
+	_check("names and numbers have their place %s" % [odd], odd.is_empty())
+	var font: Font = main._title.get_theme_default_font()
+	var blank := {}
+	for text: String in Lang.PT.values():
+		for letter in text:
+			if letter != "\n" and not font.has_char(letter.unicode_at(0)):
+				blank[letter] = true
+	_check("the font has every letter %s" % [blank.keys()], blank.is_empty())
+
+
+func _portuguese() -> void:
+	Controls.pretend_pads = []
+	Touch.choose(false)
+	main.choice = NightSetup.new()
+	main._to_title()
+	main._title.language_button.grab_focus()
+	await _press(KEY_ENTER)
+	_check("the language button puts the title in Portuguese", Lang.is_portuguese() and main._title.language_button.text == "English" and main._title.language_button.has_focus())
+	_check("Online still leads down to the small buttons", main._title.ways.online.get_node(main._title.ways.online.focus_neighbor_bottom).text == "How to play")
+	Lang.recall()
+	_check("and the choice is kept", Lang.is_portuguese())
+	await _wait(0.3)
+	_check("with room for it", main._panel.size.y <= get_viewport().get_visible_rect().size.y)
+	await _shoot("pt_title")
+	main.choice.feeding = NightSetup.Feeding.BOTH
+	main._show_family()
+	await _wait(0.2)
+	_fits("the family page")
+	await _shoot("pt_family")
+	main._show_look(0, false)
+	await _wait(0.2)
+	_fits("the looks")
+	await _shoot("pt_look")
+	main._show_look(0, true)
+	await _wait(0.2)
+	_fits("the cats' looks")
+	await _shoot("pt_cat")
+	main._show_help()
+	await _wait(0.2)
+	_fits("the help")
+	await _shoot("pt_help")
+	main._show_join()
+	await _wait(0.2)
+	_fits("the code page")
+	await _shoot("pt_join")
+	main._show_online("No room with that code. Check it with the other player.")
+	await _wait(0.2)
+	_fits("the online page")
+	await _shoot("pt_online")
+	main.play()
+	var game: Game = main.game
+	game.cats._next_prowl = INF
+	game.cats._next_nap = INF
+	game.cats._next = 99.0
+	game.chores._opened = Chores.OPENING.size()
+	game.chores._next = INF
+	game.chores.list.clear()
+	for chore: String in Chores.TYPES:
+		var lines := _step_lines(game.hud, tr(game.chores.info(chore).steps), 128.0)
+		_check("the steps of %s take two lines at most" % chore, lines <= 2)
+		if chore != "burp":
+			game.chores.add(chore)
+	var sam := game.parents[0]
+	_stand(sam, game.station("diapers"), Vector3(0, 0, 1))
+	await _wait(0.1)
+	_check("the rules keep their own words", sam.target_offer.text == "Take a diaper" and sam.target_offer.words() == "Pegar uma fralda")
+	game.hud.popup(Vector3(0, 0, 0), "Bad %s!", Hud.RED, "Mango")
+	game.add_score(10, Vector3(3, 0, 2), "Nice!")
+	_check("pop-ups are in Portuguese", game.hud._popups.map(func(each: Dictionary) -> String: return each.text) == ["Ai, Mango!", "Boa! +10"])
+	await _shoot("pt_night")
+	main._pause()
+	await _wait(0.2)
+	_fits("the pause")
+	await _shoot("pt_pause")
+	main._resume()
+	game.stop()
+	main._show_results({"stars": 1, "score": 300, "collapsed": false})
+	await _wait(1.2)
+	_fits("the results")
+	await _shoot("pt_results")
+	Touch.choose(true)
+	main._to_title()
+	await _wait(0.3)
+	await _shoot("pt_touch_title")
+	main.choice.one_player = true
+	main.play()
+	await _wait(0.3)
+	await _shoot("pt_touch_night")
+	Touch.choose(false)
+	main._to_title()
+	Lang.switch()
+	main._show_title()
+	_check("and back to English", not Lang.is_portuguese() and tr("Done") == "Done")
+
+
+func _fits(page: String) -> void:
+	var view := get_viewport().get_visible_rect().size
+	_check("%s fits in Portuguese" % page, main._panel.size.x <= view.x and main._panel.size.y <= view.y)
+
+
+## Breaks the steps up the way the cards do.
+func _step_lines(hud: Hud, steps: String, room: float) -> int:
+	var lines := 1
+	var x := 0.0
+	var words := steps.split(" ")
+	for i in words.size():
+		if words[i] == ">":
+			continue
+		var arrow := hud._width(">", 12) + 4.0 if i + 1 < words.size() and words[i + 1] == ">" else 0.0
+		var wide := hud._width(words[i], 12, hud._bold)
+		if x > 0.0 and x + wide + arrow > room:
+			lines += 1
+			x = 0.0
+		x += wide + 4.0 + (arrow + 4.0 if arrow else 0.0)
+	return lines

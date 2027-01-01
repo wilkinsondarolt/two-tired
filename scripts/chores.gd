@@ -10,9 +10,10 @@ class Chore:
 
 const TYPES := {
 	"feed": {"title": "Feed the baby", "steps": "Bottle > Formula > Warmer > Baby", "icon": Items.WARM_BOTTLE, "time": 50.0, "points": 30, "baby": true},
+	"burp": {"title": "Burp the baby", "steps": "Pick up > Pat back", "icon": Items.BURP, "time": 30.0, "points": 10, "baby": true},
 	"diaper": {"title": "Change diaper", "steps": "Baby to table > Diaper > Bin", "icon": Items.DIAPER, "time": 42.0, "points": 25, "baby": true},
 	"cuddle": {"title": "Rock to sleep", "steps": "Baby to the rocking chair", "icon": Items.BABY, "time": 38.0, "points": 20, "baby": true},
-	"laundry": {"title": "Do the laundry", "steps": "Basket > Washer > Wardrobe", "icon": Items.CLEAN_LAUNDRY, "time": 60.0, "points": 30, "baby": false},
+	"laundry": {"title": "Do the laundry", "steps": "Basket > Washer > Dryer > Wardrobe", "icon": Items.CLEAN_LAUNDRY, "time": 75.0, "points": 35, "baby": false},
 	"cats": {"title": "Feed the cats", "steps": "Cat food > Bowl", "icon": Items.CAT_FOOD, "time": 40.0, "points": 10, "baby": false},
 	"litter": {"title": "Scoop the litter", "steps": "Both litter boxes > Bin", "icon": Items.LITTER, "time": 50.0, "points": 20, "baby": false},
 }
@@ -22,6 +23,8 @@ const NURSING := {"title": "Breastfeed", "steps": "Take the baby to any seat", "
 const EITHER_STEPS := "Bottle, or take the baby to a seat"
 ## The night opens with a fixed order, so every chore is met once.
 const OPENING: Array = [[1.5, "feed"], [6.0, "cats"], [22.0, "laundry"], [38.0, "diaper"], [52.0, "cuddle"], [56.0, "litter"]]
+## Never by chance, only after a feed.
+const AFTER_FEED := "burp"
 ## The cats see to these: the chore starts once they have eaten or been.
 const CAT_MADE: Array[String] = ["cats", "litter"]
 const LATE_PENALTY := 10
@@ -71,7 +74,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _add_random() -> void:
-	var options := TYPES.keys().filter(func(type: String) -> bool: return type != _last and not active(type) and not game.cats.busy_with(type))
+	var options := TYPES.keys().filter(func(type: String) -> bool: return type not in [_last, AFTER_FEED] and not active(type) and not game.cats.busy_with(type))
 	if not options.is_empty():
 		_bring(options.pick_random())
 
@@ -92,7 +95,8 @@ func add(type: String) -> void:
 	chore.total = info(type).time * game.ease_off()
 	chore.left = chore.total
 	list.append(chore)
-	_last = type
+	if type != AFTER_FEED:
+		_last = type
 	game.sfx.play("new")
 	if type == "laundry":
 		game.station("hamper").add_laundry()
@@ -115,10 +119,14 @@ func step(type: String) -> int:
 			if game.around(Items.COLD_BOTTLE):
 				return 2
 			return 1 if game.around(Items.BOTTLE) else 0
+		"burp":
+			return 1 if game.baby.place is Parent else 0
 		"diaper":
 			return 1 if game.baby.place == game.station("table") else 0
 		"laundry":
 			if game.around(Items.CLEAN_LAUNDRY):
+				return 3
+			if game.around(Items.WET_LAUNDRY):
 				return 2
 			return 1 if game.around(Items.DIRTY_LAUNDRY) else 0
 		"cats":
@@ -157,7 +165,7 @@ func baby_is_upset() -> bool:
 		return TYPES[chore.type].baby and chore.left < chore.total * 0.35)
 
 
-func complete(type: String, p: Parent) -> void:
+func complete(type: String, p: Parent, cheer := "Nice!") -> void:
 	var chore := find(type)
 	if not chore:
 		return
@@ -166,8 +174,10 @@ func complete(type: String, p: Parent) -> void:
 	p.stats.chores += 1
 	if type == "cats":
 		game.station("bowl").fill_bowl(Station.FULL_BOWL)
+	elif type == "feed":
+		add(AFTER_FEED)
 	if chore.late:
 		game.add_score(5, p.global_position, "Finally")
 		return
 	var tip := roundi(info(type).points * 0.5 * chore.left / chore.total)
-	game.add_score(info(type).points + tip, p.global_position, "Nice!")
+	game.add_score(info(type).points + tip, p.global_position, cheer)

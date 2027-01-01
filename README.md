@@ -28,6 +28,7 @@ Or open the folder in Godot and press F5.
 - **Two players:** one gamepad plays Alex; with two, each parent gets one. Press Y on the title screen to swap who they play.
 - **Solo parent:** every key set and gamepad drives the one parent.
 - **On your own:** Tab (Y or LB on a gamepad) switches parent. The one you leave keeps working or resting.
+- **Language:** English or Brazilian Portuguese. It starts in the language of your computer or browser; the button on the title screen switches, and the game remembers it. Online, each player reads their own.
 - **Online:** one player makes a room and the other joins with its five-digit code, from any mix of browser, phone and desktop. The one with the room picks the family and plays the first parent; the other can change their own look while they wait. Every key set and gamepad drives your own parent. If the other player drops out you get both parents, and they can come back with the same code.
 - **Touch:** phones get a thumb stick and buttons for Use, Dash, Switch and pause. Turn them on or off with the Touch button on the title screen. Hold the phone sideways.
 - Esc (Start on a gamepad) pauses, M mutes, F11 switches between full screen and a window. In a browser, use the Full screen button in the menu or on the pause screen.
@@ -42,15 +43,17 @@ Each card on the to-do list shows its next step in bold, and everything on a tim
 |---|---|
 | Feed the baby (formula) | Bottle rack, formula, warmer (it spoils if forgotten), baby, then wash the bottle. There are only two. |
 | Breastfeed | A parent who can carries the baby to a seat and stays until the bar fills |
+| Burp the baby | After every feed: pick them up and press Use, or stay seated after breastfeeding. They won't sleep before it. |
 | Change diaper | Baby to the changing table, then a clean diaper. Bin the dirty one: holding it is stressful. |
 | Rock to sleep | Carry the baby to the rocking chair, sit, and stay 5 seconds |
-| Laundry | Basket, washer, wardrobe |
+| Laundry | Basket, washer, dryer, wardrobe. Washing and drying take 10 seconds each. |
 | Feed the cats | Cat food, bowl. It comes up once both cats have emptied their dish. Hungry cats fight sooner. |
 | Scoop the litter | Both litter boxes, then a bin. One bag holds both. It comes up once each cat has used its box. |
 
 - **Late chores** cost points and stay on the list. The baby starts crying when a baby chore is running out.
 - **Cat fights** stress everyone. Leave one too long and something breaks, which also wakes the baby.
 - **Cats climb** onto the kitchen counters, the bottle rack and warmer, and the formula, cat food and diaper shelves, and push things off. A tag with the cat's name shows how long you have; press Use there to shoo it, even with full hands. Fallen bottles and laundry have to be washed again, and cat food and formula spill into a mess. Sweep it up and empty the dustpan in a bin. Counters with nothing on them are safe.
+- **Cats nap** on the sofa now and then. Nothing gets pushed and nobody fights while one sleeps. Use wakes it if you want the seat.
 - **Stress** always climbs, faster with crying, fights and late chores. Nap (bed), sit (sofa, rocking chair), or hug with empty hands. Crying and fights halve the rest you get, unless you are holding the baby.
 - **Burning out** knocks a parent out for 7 seconds and costs 40 points. The other parent can take the baby from them. Both out at once ends the night.
 
@@ -58,6 +61,7 @@ Each card on the to-do list shows its next step in bold, and everything on a tim
 
 - Level layout: the text map in `scripts/house.gd`
 - Skins, hair, shirts and cat coats: `scripts/looks.gd`
+- Words: the game is written in English, and `scripts/lang.gd` holds the Portuguese for each line. The controls test fails when one is missing.
 - Chores, timers and points: `scripts/chores.gd`
 - Night length, stars and stress rates: `scripts/game.gd`
 - Cat fights and how often the cats climb: `scripts/cats.gd`; how long they take to push something off: `scripts/cat.gd`

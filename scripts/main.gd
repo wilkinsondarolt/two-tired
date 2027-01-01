@@ -71,6 +71,7 @@ func _ready() -> void:
 	var tests := ["autoplay", "controls_test"].filter(func(test: String) -> bool:
 		return OS.get_cmdline_user_args().has("--" + test))
 	_testing = not tests.is_empty()
+	Lang.start(_testing)
 	if not _testing:
 		choice.load_family()
 	_new_game()
@@ -114,10 +115,10 @@ func _refresh_pads() -> void:
 	elif count == 1:
 		var names := [choice.parent_name(0), choice.parent_name(1)]
 		var now := Controls.parent_of(Controls.pads()[0])
-		_pads_label.text = "Gamepad: %s. Press Y for %s." % [names[now], names[1 - now]]
+		_pads_label.text = tr("Gamepad: %s. Press Y for %s.") % [names[now], names[1 - now]]
 	else:
 		var first := Controls.parent_of(Controls.pads()[0])
-		_pads_label.text = "Gamepads: %s and %s. Press Y to swap." % [choice.parent_name(first), choice.parent_name(1 - first)]
+		_pads_label.text = tr("Gamepads: %s and %s. Press Y to swap.") % [choice.parent_name(first), choice.parent_name(1 - first)]
 
 
 ## A drifting stick must not walk away from a name being typed.
@@ -270,7 +271,7 @@ func _join_night(night: NightSetup) -> void:
 ## Every few frames: the host sends how the night looks, the guest what they do.
 func _talk(delta: float) -> void:
 	_silence += delta
-	game.hud.notice = "Waiting for %s" % _far_name() if _silence > SILENCE else ""
+	game.hud.notice = tr("Waiting for %s") % _far_name() if _silence > SILENCE else ""
 	_beat += 1
 	if game.puppet:
 		var me := game.mine()
@@ -303,7 +304,7 @@ func _on_told(kind: String, data: Variant) -> void:
 		"hands" when game.seat == 0 and data is Array:
 			_take_hands(data)
 		"pause" when game.running and not _paused:
-			_pause("%s paused" % _far_name(), false)
+			_pause(tr("%s paused") % _far_name(), false)
 		"resume" when _paused:
 			_resume()
 		"over" when game.puppet and data is Array:
@@ -340,7 +341,7 @@ func _on_partner_joined() -> void:
 		online.tell("start", game.night_setup.packed())
 		if _paused:
 			online.tell("pause")
-			_pause("%s is back" % _far_name(), false)
+			_pause(tr("%s is back") % _far_name(), false)
 	elif _lobby:
 		online.tell("family", choice.packed())
 		_show_room()
@@ -351,7 +352,7 @@ func _on_partner_left() -> void:
 		var who := _far_name()
 		game.play_alone()
 		game.hud.notice = ""
-		_pause("%s left" % who, false, "They can come back with code %s.\nUntil then you have both parents." % online.code)
+		_pause(tr("%s left") % who, false, tr("They can come back with code %s.\nUntil then you have both parents.") % online.code)
 	elif _lobby:
 		_guest_look = {}
 		_show_room()
@@ -470,6 +471,7 @@ func _show_my_look() -> void:
 
 func _dress(night: NightSetup, who: int, is_cat: bool, done: Callable) -> void:
 	var box := _open(night.cat_name(who) if is_cat else night.parent_name(who), 900, 18)
+	box.get_child(0).auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	_look = LookScreen.new()
 	box.add_child(_look)
 	_look.setup(self, night, who, is_cat)
@@ -504,8 +506,9 @@ func _show_help() -> void:
 	var box := _open("How to play", 760, 18)
 	var end := "A second burnout ends the night." if choice.is_lone() else "If you both burn out at once, the night is over."
 	_say(box, "Clear the to-do list and stop the cat fights before they break something.", 18)
-	_say(box, "Stress always climbs. Nap, sit down%s before it gets you. %s" % ["" if choice.is_lone() else " or hug each other", end], 18)
-	_say(box, "%s Use once to start a longer job. It carries on until you move." % ("Tap" if Touch.on else "Press"), 18)
+	var stress := "Stress always climbs. Nap or sit down before it gets you." if choice.is_lone() else "Stress always climbs. Nap, sit down or hug each other before it gets you."
+	_say(box, tr(stress) + " " + tr(end), 18)
+	_say(box, "Tap Use once to start a longer job. It carries on until you move." if Touch.on else "Press Use once to start a longer job. It carries on until you move.", 18)
 	_controls(box)
 	_button(box, "Got it", _show_title, true).grab_focus()
 	_back = _show_title
@@ -535,7 +538,7 @@ func _show_room() -> void:
 		_label(box, "Opening a room...", 18, Hud.MUTED)
 	else:
 		_label(box, " ".join(online.code.split("")), 64, Hud.INK)
-		_label(box, "%s is here. You are %s." % [choice.parent_name(1), choice.parent_name(0)] if online.together else "Give this code to the other player. They pick Online, then Join a room.", 17, Hud.MUTED)
+		_label(box, tr("%s is here. You are %s.") % [choice.parent_name(1), choice.parent_name(0)] if online.together else "Give this code to the other player. They pick Online, then Join a room.", 17, Hud.MUTED)
 	if online.together:
 		_button(box, "Start the night", play, true).grab_focus()
 	var back := _button(box, "Close the room", _show_online)
@@ -580,8 +583,8 @@ func _show_wait() -> void:
 	_lobby = "wait"
 	_back = _show_online
 	if online.together:
-		var who := "the second parent" if not _host_family else _host_family.parent_name(1)
-		_say(box, "You play %s. The night starts when the other player is ready." % who, 18, Hud.MUTED)
+		var who := tr("the second parent") if not _host_family else _host_family.parent_name(1)
+		_say(box, tr("You play %s. The night starts when the other player is ready.") % who, 18, Hud.MUTED)
 	var first: Button
 	# An older game on the other side doesn't say who the family is.
 	if online.together and _host_family:
@@ -595,7 +598,7 @@ func _refresh_key_owners() -> void:
 		return
 	_key_owners[0].text = choice.parent_name(0)
 	# A solo parent answers to both sets of keys.
-	_key_owners[1].text = "or" if choice.is_lone() else choice.parent_name(1)
+	_key_owners[1].text = tr("or") if choice.is_lone() else choice.parent_name(1)
 
 
 func _outline() -> StyleBoxFlat:
@@ -618,19 +621,19 @@ func _show_results(result: Dictionary) -> void:
 	var row := StarRow.new()
 	row.count = result.stars
 	box.add_child(row)
-	_label(box, "%d points" % result.score, 30, Hud.INK)
+	_label(box, tr("%d points") % result.score, 30, Hud.INK)
 	if result.collapsed:
 		_label(box, "Nap early, while the house is quiet." if choice.is_lone() else "Take turns resting, and hug when you pass each other.", 17, Hud.MUTED)
 	elif result.stars < 3:
-		_label(box, "%d points for the next star" % game.star_goals()[result.stars], 17, Hud.MUTED)
+		_label(box, tr("%d points for the next star") % game.star_goals()[result.stars], 17, Hud.MUTED)
 	for p in game.parents:
-		_label(box, "%s: %d chores, %d cat fights stopped, %d burnouts" % [p.pname, p.stats.chores, p.stats.fights, p.stats.burnouts], 17, p.color.darkened(0.25))
+		_label(box, tr("%s: %d chores, %d cat fights stopped, %d burnouts") % [p.pname, p.stats.chores, p.stats.fights, p.stats.burnouts], 17, p.color.darkened(0.25))
 	sfx.play("star" if result.stars > 0 else "burnout")
 	# A player mashing the use key must not skip the results.
 	await get_tree().create_timer(0.8).timeout
 	if is_instance_valid(box) and not box.is_queued_for_deletion() and not game.running:
 		if game.puppet:
-			_label(box, "%s can start another night." % _far_name(), 17, Hud.MUTED)
+			_label(box, tr("%s can start another night.") % _far_name(), 17, Hud.MUTED)
 			_button(box, "Change look", _show_my_look)
 		else:
 			_button(box, "Play again", play, true).grab_focus()
@@ -747,7 +750,7 @@ func _button(box: Container, text: String, action: Callable, main_action := fals
 
 func _controls(box: Container) -> void:
 	if Touch.on:
-		_say(box, "Your left thumb walks. The buttons on the right use things, dash%s and pause." % (", switch parent" if not choice.is_lone() else ""), 17, Hud.MUTED)
+		_say(box, "Your left thumb walks. The buttons on the right use things, dash and pause." if choice.is_lone() else "Your left thumb walks. The buttons on the right use things, dash, switch parent and pause.", 17, Hud.MUTED)
 		return
 	var grid := GridContainer.new()
 	grid.columns = 4
@@ -768,9 +771,11 @@ func _controls(box: Container) -> void:
 			label.autowrap_mode = TextServer.AUTOWRAP_OFF
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			if i == 0 and row in [rows[1], rows[2]]:
+				label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 				_key_owners.append(label)
 	_refresh_key_owners()
-	_label(box, "%sEsc or Start pauses.  M mutes.  F11 full screen." % ("" if choice.is_lone() else "Tab, Y or LB switches parent.  "), 15, Hud.MUTED)
+	var keys := tr("Esc or Start pauses.  M mutes.  F11 full screen.")
+	_label(box, keys if choice.is_lone() else tr("Tab, Y or LB switches parent.") + "  " + keys, 15, Hud.MUTED)
 	if Controls.pads().is_empty():
 		_label(box, "Plug in or pair a gamepad any time.", 15, Hud.MUTED)
 

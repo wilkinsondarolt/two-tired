@@ -9,6 +9,8 @@ enum {
 	FORMULA, # only ever falls off its shelf
 	LITTER,
 	DUSTPAN, # full of whatever was swept up
+	WET_LAUNDRY,
+	BURP, # only an icon
 }
 
 const NAMES := {
@@ -16,7 +18,7 @@ const NAMES := {
 	BOTTLE: "Empty bottle", COLD_BOTTLE: "Cold bottle", WARM_BOTTLE: "Warm bottle",
 	DIRTY_BOTTLE: "Used bottle", SPOILED_BOTTLE: "Spoiled bottle",
 	CAT_FOOD: "Cat food", DIRTY_LAUNDRY: "Dirty laundry", CLEAN_LAUNDRY: "Clean laundry", MILK: "Milk", FORMULA: "Formula",
-	LITTER: "Used litter", DUSTPAN: "Full dustpan",
+	LITTER: "Used litter", DUSTPAN: "Full dustpan", WET_LAUNDRY: "Wet laundry", BURP: "Burp",
 }
 
 ## Set for each night from how the parents look.
@@ -52,6 +54,11 @@ static func build(item: int) -> Node3D:
 			Props.ball(root, 0.19, Vector3(0, 0.17, 0), Color("a9d8f2"))
 			Props.tube(root, 0.172, 0.28, Vector3(0, 0.39, 0), Color("a9d8f2"), 0.0)
 			Props.ball(root, 0.05, Vector3(-0.07, 0.2, 0.15), Color("ffffff"))
+		BURP:
+			Props.ball(root, 0.17, Vector3(0.05, 0.3, 0), Color("b9dd9a"))
+			Props.ball(root, 0.12, Vector3(-0.13, 0.17, 0.05), Color("cdeab2"))
+			Props.ball(root, 0.06, Vector3(-0.2, 0.01, 0.08), Color("b9dd9a"))
+			Props.ball(root, 0.04, Vector3(0.0, 0.37, 0.15), Color("ffffff"))
 		CAT_FOOD:
 			Props.box(root, Vector3(0.3, 0.42, 0.18), Vector3(0, 0.21, 0), Color("e8743b"), 0.03)
 			Props.ball(root, 0.09, Vector3(0, 0.22, 0.08), Color("fff3d6"), Vector3(1, 1, 0.4))
@@ -76,6 +83,10 @@ static func build(item: int) -> Node3D:
 				Props.ball(root, 0.06, Vector3(cos(a) * 0.12, 0.11 + (i % 3) * 0.03, sin(a) * 0.09), [Color("8a5a34"), Color("e8743b"), Color("fbf3e4")][i % 3], Vector3(1, 0.7, 1))
 		DIRTY_LAUNDRY:
 			_laundry(root, Color("8d7f6a"), Color("7a6f86"), Color("6d7f63"))
+		WET_LAUNDRY:
+			_laundry(root, Color("4f93b8"), Color("c9c2b2"), Color("c46f60"))
+			for spot: Vector3 in [Vector3(-0.2, 0.05, 0.16), Vector3(0.06, 0.05, 0.2), Vector3(0.24, 0.06, 0.1)]:
+				Props.ball(root, 0.045, spot, Color("8fd0f0"), Vector3(0.8, 1.3, 0.8))
 		CLEAN_LAUNDRY:
 			Props.box(root, Vector3(0.44, 0.11, 0.34), Vector3(0, 0.06, 0), Color("7cc7e8"), 0.04)
 			Props.box(root, Vector3(0.42, 0.11, 0.32), Vector3(0, 0.17, 0), Color("fdf6e8"), 0.04)

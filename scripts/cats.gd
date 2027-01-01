@@ -7,6 +7,8 @@ const FIRST_FIGHT := 32.0
 const GAP := Vector2(26.0, 40.0)
 const BREAKS_AFTER := 9.0
 const MAX_MESSES := 4
+const FIRST_NAP := Vector2(35.0, 60.0)
+const NAP_GAP := Vector2(40.0, 75.0)
 const FIRST_PROWL := 20.0
 const PROWL_GAP := Vector2(13.0, 22.0)
 ## A cat with nothing to push looks again after this long.
@@ -22,6 +24,7 @@ var _list: Array[Cat] = []
 var _next := FIRST_FIGHT
 var _meeting := false
 var _next_prowl := FIRST_PROWL
+var _next_nap := randf_range(FIRST_NAP.x, FIRST_NAP.y)
 
 
 func setup(p_game: Game) -> void:
@@ -72,6 +75,7 @@ func _physics_process(delta: float) -> void:
 			cat.run_errand(cat.needs.pop_front())
 	# Hungry cats are grumpy cats.
 	_next -= delta * (2.0 if game.chores.is_late("cats") else 1.0)
+	_nap(delta)
 	_prowl(delta)
 	if _next <= 0.0 and not _prowling():
 		_meeting = true
@@ -96,6 +100,17 @@ func _prowl(delta: float) -> void:
 		return
 	_next_prowl = randf_range(PROWL_GAP.x, PROWL_GAP.y) * game.ease_off()
 	_list.pick_random().sneak_to(spots.pick_random())
+
+
+## Now and then one of them curls up on the sofa, and the house is calm.
+func _nap(delta: float) -> void:
+	_next_nap -= delta
+	if _next_nap > 0.0 or _next <= 0.0 or _prowling():
+		return
+	_next_nap = randf_range(NAP_GAP.x, NAP_GAP.y)
+	var seats := game.stations.filter(func(s: Station) -> bool: return s.kind == "sofa" and not s.user)
+	if seats:
+		_list.pick_random().nap_on(seats.pick_random())
 
 
 func _tempting(s: Station) -> bool:

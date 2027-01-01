@@ -2,6 +2,8 @@ class_name Baby
 extends Node3D
 ## The boss of the house. Lies on a station or in a parent's arms.
 
+const BURP_TIME := 2.4
+
 var game: Game
 ## A Station or a Parent.
 var place: Node3D
@@ -39,6 +41,18 @@ func feeding_offer(p: Parent) -> Offer:
 	if p.held == Items.COLD_BOTTLE:
 		return Offer.no("Too cold, warm it up")
 	return null
+
+
+## For whoever is holding them: a pat on the back after a feed.
+func offer(p: Parent) -> Offer:
+	if place == p and game.chores.active("burp"):
+		return Offer.yes("Burp the baby", burped.bind(p), BURP_TIME)
+	return null
+
+
+func burped(p: Parent) -> void:
+	game.sfx.play("burp")
+	game.chores.complete("burp", p, "Burp!")
 
 
 func change(p: Parent) -> void:

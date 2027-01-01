@@ -108,6 +108,23 @@ static func build(s: Station) -> void:
 			s.add_child(s._drum)
 			Props.box(s._drum, Vector3(0.42, 0.12, 0.03), Vector3.ZERO, Color("7cc7e8"), 0.01)
 			Props.box(s._drum, Vector3(0.12, 0.42, 0.03), Vector3.ZERO, Color("a9def2"), 0.01)
+		"dryer":
+			# The washer opens at the top; this one has its window at the front.
+			Props.box(s, Vector3(0.9, 0.95, 0.86), Vector3(0, 0.48, 0), Color("ffe2b8"))
+			Props.box(s, Vector3(0.84, 0.03, 0.8), Vector3(0, 0.96, 0), Color("f0a868"), 0.01)
+			Props.ball(s, 0.05, Vector3(0.3, 0.84, 0.43), Color("e8743b"), Vector3(1, 1, 0.5))
+			Props.box(s, Vector3(0.34, 0.08, 0.02), Vector3(-0.18, 0.84, 0.43), Color("59626e"), 0.01)
+			Props.tube(s, 0.33, 0.05, Vector3(0, 0.42, 0.43), CREAM).rotation.x = PI / 2
+			Props.tube(s, 0.27, 0.06, Vector3(0, 0.42, 0.435), Color("59626e")).rotation.x = PI / 2
+			s._drum = Node3D.new()
+			s._drum.position = Vector3(0, 0.42, 0.46)
+			s.add_child(s._drum)
+			var load := Node3D.new()
+			s._drum.add_child(load)
+			s._props.append(load)
+			for i in 3:
+				var a := i * TAU / 3.0
+				Props.ball(load, 0.12, Vector3(cos(a), sin(a), 0) * 0.12, [Color("7cc7e8"), Color("fdf6e8"), Color("ff9f8a")][i], Vector3(1, 0.8, 0.35))
 		"wardrobe":
 			Props.box(s, Vector3(0.94, 1.35, 0.7), Vector3(0, 0.68, -0.08), WOOD)
 			for x: float in [-0.23, 0.23]:
@@ -123,6 +140,45 @@ static func build(s: Station) -> void:
 			Props.box(s, Vector3(0.98, 0.34, 0.8), Vector3(0, 0.25, 0.04), Color("5b7fb0"), 0.08)
 			Props.box(s, Vector3(0.98, 0.75, 0.24), Vector3(0, 0.5, -0.34), Color("4f719f"), 0.1)
 			Props.box(s, Vector3(0.86, 0.12, 0.62), Vector3(0, 0.45, 0.08), Color("7196c8"), 0.06)
+		"fridge":
+			var steel := Color("bfe3dc")
+			Props.box(s, Vector3(0.9, 1.5, 0.84), Vector3(0, 0.76, -0.04), steel, 0.06)
+			Props.box(s, Vector3(0.84, 0.42, 0.06), Vector3(0, 1.26, 0.39), steel.lightened(0.25), 0.03)
+			Props.box(s, Vector3(0.84, 0.92, 0.06), Vector3(0, 0.55, 0.39), steel.lightened(0.25), 0.03)
+			for bar: Vector2 in [Vector2(1.18, 0.16), Vector2(0.84, 0.28)]:
+				Props.box(s, Vector3(0.05, bar.y, 0.05), Vector3(-0.32, bar.x, 0.45), STEEL, 0.02)
+			# A drawing and some magnets.
+			Props.box(s, Vector3(0.3, 0.36, 0.01), Vector3(0.12, 0.62, 0.425), Color("ffffff"), 0.004)
+			Props.ball(s, 0.07, Vector3(0.07, 0.62, 0.43), Color("f0954a"), Vector3(1, 1, 0.2))
+			Props.ball(s, 0.05, Vector3(0.18, 0.56, 0.43), Color("5b5566"), Vector3(1, 1, 0.2))
+			for magnet: Array in [[Vector3(0.12, 0.79, 0.44), "f2758a"], [Vector3(0.28, 1.34, 0.44), "f7cf5e"], [Vector3(0.14, 1.22, 0.44), "74c6e8"]]:
+				Props.ball(s, 0.04, magnet[0], Color(magnet[1]), Vector3(1, 1, 0.5))
+		"toilet":
+			var white := Color("fbfdfe")
+			Props.box(s, Vector3(0.62, 0.42, 0.24), Vector3(0, 0.66, -0.34), white, 0.05)
+			Props.box(s, Vector3(0.66, 0.06, 0.28), Vector3(0, 0.89, -0.34), Color("dfe9ee"), 0.02)
+			Props.ball(s, 0.045, Vector3(0, 0.93, -0.34), STEEL, Vector3(1, 0.5, 1))
+			Props.tube(s, 0.17, 0.34, Vector3(0, 0.17, 0), white, 0.24)
+			Props.ball(s, 0.3, Vector3(0, 0.38, 0.05), white, Vector3(0.95, 0.35, 1.15))
+			# The lid is up.
+			Props.ball(s, 0.27, Vector3(0, 0.455, 0.06), Color("dfe9ee"), Vector3(0.95, 0.16, 1.15))
+			Props.ball(s, 0.18, Vector3(0, 0.485, 0.08), Color("8fd0e6"), Vector3(0.95, 0.12, 1.2))
+			Props.box(s, Vector3(0.48, 0.5, 0.05), Vector3(0, 0.72, -0.18), Color("dfe9ee"), 0.02)
+		"tub":
+			var white := Color("fbfdfe")
+			Props.box(s, Vector3(0.9, 0.5, 1.86), Vector3(0, 0.3, 0), white, 0.14)
+			Props.box(s, Vector3(0.94, 0.08, 1.9), Vector3(0, 0.55, 0), Color("e6eef2"), 0.035)
+			Props.box(s, Vector3(0.7, 0.04, 1.6), Vector3(0, 0.58, 0), Color("8fd0e6"), 0.018)
+			for foam: Array in [[-0.18, 0.5, 0.13], [0.04, 0.58, 0.16], [0.2, 0.42, 0.11], [-0.02, 0.36, 0.1], [0.18, 0.64, 0.1]]:
+				Props.ball(s, foam[2], Vector3(foam[0], 0.6, foam[1]), Color("ffffff"), Vector3(1, 0.7, 1))
+			# Taps at the far end, and somebody small's duck.
+			Props.tube(s, 0.035, 0.26, Vector3(0, 0.7, -0.86), STEEL)
+			Props.box(s, Vector3(0.05, 0.05, 0.22), Vector3(0, 0.82, -0.77), STEEL, 0.02)
+			for x: float in [-0.16, 0.16]:
+				Props.ball(s, 0.05, Vector3(x, 0.63, -0.86), STEEL)
+			Props.ball(s, 0.1, Vector3(0.06, 0.64, -0.2), Color("f7cf5e"), Vector3(1, 0.75, 1.25))
+			Props.ball(s, 0.07, Vector3(0.06, 0.76, -0.13), Color("f7cf5e"))
+			Props.ball(s, 0.03, Vector3(0.06, 0.75, -0.06), Color("f0954a"), Vector3(1.2, 0.5, 1))
 		"toys":
 			var fur := Color("b98552")
 			Props.ball(s, 0.24, Vector3(-0.12, 0.24, 0), fur)

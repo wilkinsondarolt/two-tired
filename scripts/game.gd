@@ -169,8 +169,8 @@ func _build_stations() -> void:
 			if not House.KINDS.has(letter):
 				continue
 			var cells: Array[Vector2i] = [cell]
-			if letter == "Z":
-				if House.at(cell + Vector2i.UP) == "Z":
+			if letter in ["Z", "w"]:
+				if House.at(cell + Vector2i.UP) == letter:
 					continue
 				cells.append(cell + Vector2i.DOWN)
 			var s := Station.new()
@@ -408,7 +408,7 @@ func parent_burned_out(p: Parent) -> void:
 
 func add_score(points: int, pos: Vector3, text: String) -> void:
 	score = maxi(0, score + points)
-	hud.popup(pos, "%s %+d" % [text, points], Hud.GREEN if points > 0 else Hud.RED)
+	hud.popup(pos, text, Hud.GREEN if points > 0 else Hud.RED, "", points)
 	if points > 0:
 		sfx.play("done")
 

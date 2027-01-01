@@ -5,23 +5,24 @@ class_name House
 ##   C  crib          T  changing table   D  diaper shelf    O  rocking chair
 ##   R  bottle rack   F  formula          H  bottle warmer   S  sink
 ##   A  cat food      o  cat bowl         K  counter         b  bin
-##   U  laundry basket   W  washer        N  wardrobe         L  litter box
+##   U  laundry basket   W  washer        X  dryer            N  wardrobe
+##   L  litter box
 ##   Z  bed (one long station)            Y  sofa (one seat per cell)
-##   P  plant, B  toys (just furniture)
+##   P  plant, B  toys, I  fridge, t  toilet, w  bathtub, two cells long (just furniture)
 
 const WALL := 0.26
 
 const MAP: Array[String] = [
 	"###################",
-	"#C.DTb.#RFKHKS.A.b#",
+	"#C.DTb.#RFKHKSIA.b#",
 	"#......#..........#",
 	"#O.....#...KKK....#",
 	"#B................#",
 	"##..######...##..##",
-	"#.....#YY....#...U#",
-	"#Z...........#....#",
-	"#Z....#..........W#",
-	"#N....#P...oK#LL..#",
+	"#.....#YY....#X..W#",
+	"#Z...........#...t#",
+	"#Z....#..........w#",
+	"#N....#P...oK#LLUw#",
 	"###################",
 ]
 
@@ -29,8 +30,9 @@ const KINDS := {
 	"C": "crib", "T": "table", "D": "diapers", "O": "rocker",
 	"R": "rack", "F": "formula", "H": "warmer", "S": "sink",
 	"A": "cat_food", "o": "bowl", "K": "counter", "b": "bin",
-	"U": "hamper", "W": "washer", "N": "wardrobe", "L": "litter",
-	"Z": "bed", "Y": "sofa", "P": "plant", "B": "toys",
+	"U": "hamper", "W": "washer", "X": "dryer", "N": "wardrobe", "L": "litter",
+	"Z": "bed", "Y": "sofa", "P": "plant", "B": "toys", "I": "fridge",
+	"t": "toilet", "w": "tub",
 }
 
 ## Floor colour per room: first matching rectangle wins.
@@ -41,6 +43,9 @@ const ROOMS: Array = [
 	[Rect2i(14, 6, 4, 4), Color("9fc4bd"), Color("8fb6af")],
 	[Rect2i(0, 0, 19, 11), Color("b98d63"), Color("b1855c")],
 ]
+
+## In the back wall, over the one free cell beside it.
+const FRONT_DOOR := Vector2i(16, 0)
 
 const PARENT_STARTS: Array[Vector2i] = [Vector2i(5, 3), Vector2i(9, 4)]
 const CAT_STARTS: Array[Vector2i] = [Vector2i(9, 7), Vector2i(15, 7)]
@@ -114,8 +119,10 @@ static func build_shell(root: Node3D) -> Array[MeshInstance3D]:
 			var pos := to_world(cell)
 			if at(cell) == "#":
 				_wall(root, cell, pos)
-				if y == 0 and x in [3, 10, 13, 16]:
+				if y == 0 and x in [3, 10, 13]:
 					windows.append(_window(root, pos))
+				elif cell == FRONT_DOOR:
+					windows.append(_front_door(root, pos))
 			else:
 				_floor(root, cell, pos)
 				if not is_floor(cell):
@@ -178,9 +185,28 @@ static func _window(root: Node3D, pos: Vector3) -> MeshInstance3D:
 	return pane
 
 
+## With a little window that lights up in the morning too, and a mat.
+static func _front_door(root: Node3D, pos: Vector3) -> MeshInstance3D:
+	var red := Color("c9503f")
+	Props.box(root, Vector3(0.98, 1.74, 0.06), pos + Vector3(0, 0.87, 0.5), Color("fdfaf3"), 0.02)
+	Props.box(root, Vector3(0.8, 1.64, 0.08), pos + Vector3(0, 0.82, 0.52), red, 0.02)
+	for x: float in [-0.18, 0.18]:
+		Props.box(root, Vector3(0.26, 0.56, 0.03), pos + Vector3(x, 0.42, 0.565), red.darkened(0.18), 0.012)
+	Props.ball(root, 0.05, pos + Vector3(0.3, 0.84, 0.6), Color("f7cf5e"))
+	Props.box(root, Vector3(0.05, 0.13, 0.02), pos + Vector3(0.3, 0.84, 0.565), Color("f7cf5e"), 0.008)
+	Props.box(root, Vector3(0.58, 0.46, 0.03), pos + Vector3(0, 1.26, 0.56), Color("fdfaf3"), 0.012)
+	var pane := Props.box(root, Vector3(0.48, 0.36, 0.03), pos + Vector3(0, 1.26, 0.575), Color.WHITE, 0.01)
+	pane.material_override = StandardMaterial3D.new()
+	pane.material_override.emission_enabled = true
+	Props.box(root, Vector3(0.04, 0.36, 0.02), pos + Vector3(0, 1.26, 0.595), Color("fdfaf3"), 0.008)
+	Props.box(root, Vector3(0.84, 0.03, 0.5), pos + Vector3(0, 0.012, 0.95), Color("7a5a3c"), 0.012)
+	Props.box(root, Vector3(0.72, 0.03, 0.38), pos + Vector3(0, 0.02, 0.95), Color("a67c52"), 0.012)
+	return pane
+
+
 static func _decorate_baby_room(root: Node3D) -> void:
 	var wall := to_world(Vector2i(0, 0)).z + 0.53
-	var letters := ["B", "A", "B", "Y"]
+	var letters := ["B", "E", "B", "Ê"] if Lang.is_portuguese() else ["B", "A", "B", "Y"]
 	var paints := [Color("f2758a"), Color("f7cf5e"), Color("fbfaf5"), Color("f0954a")]
 	for i in 4:
 		var mesh := TextMesh.new()

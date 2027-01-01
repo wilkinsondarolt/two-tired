@@ -33,6 +33,7 @@ func _ready() -> void:
 		"star": _notes([[1047, 0.08], [1319, 0.25]], 0.4),
 		"dash": _noise(0.14, 0.14, 0.3),
 		"meow": _clip(_meow_samples()),
+		"burp": _clip(_burp_samples()),
 		"hiss": _noise(0.7, 0.35, 0.9),
 		"crash": _noise(0.5, 0.5, 0.45),
 	}
@@ -138,6 +139,18 @@ func _meow_samples() -> PackedFloat32Array:
 		var t := float(i) / count
 		phase += TAU * (520.0 + 330.0 * sin(PI * pow(t, 0.7))) / RATE
 		out.append((sin(phase) + 0.5 * sin(2.0 * phase) + 0.25 * sin(3.0 * phase)) * 0.22 * pow(sin(PI * t), 0.7))
+	return out
+
+
+func _burp_samples() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var phase := 0.0
+	var count := int(0.38 * RATE)
+	for i in count:
+		var t := float(i) / count
+		phase += TAU * (150.0 - 55.0 * t + 22.0 * sin(TAU * t * 11.0)) / RATE
+		var tone := sin(phase) + 0.7 * sin(2.0 * phase) + 0.5 * sin(3.0 * phase) + 0.35 * sin(5.0 * phase)
+		out.append(tone * 0.24 * minf(1.0, t * 12.0) * pow(1.0 - t, 0.6))
 	return out
 
 

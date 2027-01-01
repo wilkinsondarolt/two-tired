@@ -3,7 +3,8 @@ extends Control
 ## Draws everything flat on top of the house: the to-do list, the clock, both
 ## stress bars, and the prompts and bubbles that float over people and things.
 
-signal popped(pos: Vector3, text: String, color: Color)
+## In English, so each player reads it in their own language.
+signal popped(pos: Vector3, text: String, color: Color, who: String, points: int)
 
 ## Lowest edge of the to-do cards, plus room for a line of text.
 const BELOW_CARDS := 116.0
@@ -37,14 +38,17 @@ func _ready() -> void:
 	_bold = bolder(get_theme_default_font(), 600)
 
 
-func popup(pos: Vector3, text: String, color: Color) -> void:
-	popped.emit(pos, text, color)
+func popup(pos: Vector3, text: String, color: Color, who := "", points := 0) -> void:
+	popped.emit(pos, text, color, who, points)
+	var words := tr(text) % who if who else tr(text)
+	if points:
+		words += " %+d" % points
 	# Stack messages that start at the same spot instead of overprinting them.
 	var lift := 0.0
 	for other in _popups:
 		if other.pos.distance_to(pos) < 1.5 and other.age < 0.7:
 			lift += 26.0
-	_popups.append({"pos": pos, "text": text, "color": color, "age": 0.0, "lift": lift})
+	_popups.append({"pos": pos, "text": words, "color": color, "age": 0.0, "lift": lift})
 
 
 func _process(delta: float) -> void:
@@ -70,7 +74,7 @@ func _draw() -> void:
 	if notice:
 		_tag(size * 0.5, notice, INK)
 	if game.solo and not Touch.on:
-		_text(Vector2(size.x * 0.5, size.y - 16), "%s: switch parent" % ("Y" if Controls.pad_in_use else "Tab"), 16, Color(1, 1, 1, 0.75), true)
+		_text(Vector2(size.x * 0.5, size.y - 16), tr("%s: switch parent") % ("Y" if Controls.pad_in_use else "Tab"), 16, Color(1, 1, 1, 0.75), true)
 
 
 func _at(pos: Vector3, height: float) -> Vector2:
@@ -82,13 +86,13 @@ func _draw_machines() -> void:
 		if s.cat:
 			continue
 		if s.progress() >= 0.0:
-			_gauge(_at(s.global_position, 1.5), Items.WARM_BOTTLE if s.kind == "warmer" else Items.CLEAN_LAUNDRY, s.progress(), GREEN)
+			_gauge(_at(s.global_position, 1.5), {"warmer": Items.WARM_BOTTLE, "washer": Items.WET_LAUNDRY, "dryer": Items.CLEAN_LAUNDRY}[s.kind], s.progress(), GREEN)
 		elif s.danger() >= 0.0:
 			var spot := _at(s.global_position, 1.5)
 			_gauge(spot, Items.WARM_BOTTLE, 1.0 - s.danger(), AMBER if s.danger() < 0.5 else RED)
-			_tag(spot - Vector2(0, 27), "Ready", GREEN if s.danger() < 0.5 else RED)
-		elif s.kind == "washer" and s.item == Items.CLEAN_LAUNDRY:
-			_tag(_at(s.global_position, 1.5), "Done", GREEN)
+			_tag(spot - Vector2(0, 27), tr("Ready"), GREEN if s.danger() < 0.5 else RED)
+		elif s.kind == "washer" and s.item == Items.WET_LAUNDRY or s.kind == "dryer" and s.item == Items.CLEAN_LAUNDRY:
+			_tag(_at(s.global_position, 1.5), tr("Done"), GREEN)
 		elif s.kind in ["hamper", "litter"] and s.stock > 0 or s.kind == "bowl" and game.chores.active("cats"):
 			_tag(_at(s.global_position, 1.1), "!", AMBER)
 
@@ -101,6 +105,9 @@ func _draw_cats() -> void:
 			spot.y = maxf(spot.y, BELOW_CARDS - 12.0)
 			_tag(spot, "%s!" % s.cat.cname, AMBER if left > 0.5 else RED)
 			_bar(spot + Vector2(0, 19), 46, left, AMBER if left > 0.5 else RED)
+	for cat in game.cats._list:
+		if cat.napping():
+			_draw_snores(_at(cat.global_position, 0.55))
 	if game.cats.fight:
 		var left := game.cats.fight.time_left()
 		_bar(_at(game.cats.fight.global_position, 1.25), 60, left, AMBER if left > 0.5 else RED)
@@ -137,7 +144,7 @@ func _draw_parent(p: Parent) -> void:
 		Parent.State.WORKING:
 			_bar(_at(pos, 1.95), 60, 1.0 - p.work_left / p.work_total, p.color)
 		Parent.State.BURNED_OUT:
-			_tag(_at(pos, 0.9), "Burned out", RED)
+			_tag(_at(pos, 0.9), tr("Burned out"), RED)
 			_bar(_at(pos, 0.9) + Vector2(0, 20), 60, p.recovery(), p.color)
 		Parent.State.RESTING:
 			if p.asleep():
@@ -159,9 +166,12 @@ func _draw_prompt(p: Parent) -> void:
 	var offer := p.target_offer
 	var spot := _at(p.target.global_position, 1.55)
 	spot.y += 34.0 * p.index if game.partner(p) and p.target == game.partner(p).target else 0.0
-	if p.target is Station and p.target.cat or p.target == game.baby.place and game.chores.baby_needs_something():
+	# Below, when a timer or the baby's wishes are shown above.
+	if p.target is Station and (p.target.cat or p.target.progress() >= 0.0) or p.target == game.baby.place and game.chores.baby_needs_something():
 		spot = _at(p.target.global_position, 0.2)
-	var text := offer.text
+	elif p.target == game.baby:
+		spot = _at(p.global_position, -0.2)
+	var text := offer.words()
 	var width := _width(text, 16) + 22.0
 	var rect := Rect2(spot - Vector2(width * 0.5, 14), Vector2(width, 28))
 	_panel(rect, p.color if offer.ok else Color("4b4257"), 14, PAPER if offer.ok else Color("85788f"), 2)
@@ -196,8 +206,10 @@ func _draw_chores() -> void:
 			rect.position.x += sin(game.clock * 26.0) * 1.5
 		_panel(rect, PAPER, 10, RED if chore.late else PAPER, 3)
 		draw_texture_rect(icons.of(info.icon), Rect2(rect.position + Vector2(5, 8), Vector2(46, 46)), false)
-		_text(rect.position + Vector2(54, 25), info.title, 17, INK, false, _bold)
-		_draw_steps(rect.position + Vector2(54, 42), info.steps, game.chores.step(chore.type), card.x - 60)
+		var title := tr(info.title)
+		var title_size := mini(17, int(17 * (card.x - 62) / _width(title, 17, _bold)))
+		_text(rect.position + Vector2(54, 25), title, title_size, INK, false, _bold)
+		_draw_steps(rect.position + Vector2(54, 42), tr(info.steps), game.chores.step(chore.type), card.x - 60)
 		var track := Rect2(rect.position + Vector2(10, card.y - 13), Vector2(card.x - 20, 6))
 		if chore.late:
 			_panel(track, RED, 3)
@@ -243,6 +255,8 @@ func _draw_clock() -> void:
 	var minutes := int(22 * 60 + game.night() * 8 * 60)
 	var hour := (minutes / 60) % 24
 	var label := "%d:%02d %s" % [12 if hour % 12 == 0 else hour % 12, minutes % 60 / 10 * 10, "PM" if hour >= 12 else "AM"]
+	if Lang.is_portuguese():
+		label = "%02d:%02d" % [hour, minutes % 60 / 10 * 10]
 	var rect := Rect2(size.x - 132, 12, 118, 62)
 	_panel(rect, INK, 12)
 	_text(rect.position + Vector2(59, 31), label, 21, PAPER, true, _bold)
@@ -257,7 +271,7 @@ func _draw_hug() -> void:
 		return
 	# Touch moves the cards to the middle, out from under the thumbs.
 	var spot := Vector2(size.x * 0.5, size.y - (92 if Touch.on else 46))
-	_text(spot + Vector2(-58, 6), "Next hug", 15, Color(1, 1, 1, 0.75))
+	_text(spot + Vector2(-58, 6), tr("Next hug"), 15, Color(1, 1, 1, 0.75))
 	_bar(spot + Vector2(40, 0), 64, 1.0 - game.hug_wait / Game.HUG_WAIT, PINK)
 
 
@@ -274,15 +288,15 @@ func _draw_card(p: Parent) -> void:
 		draw_texture_rect(icons.of(p.held), Rect2(rect.position + Vector2(13, 11), Vector2(36, 36)), false)
 	else:
 		_text(rect.position + Vector2(31, 37), p.pname[0], 22, Color.WHITE, true, _bold)
-	var mood := "Fine, really"
+	var mood := tr("Fine, really")
 	if p.state == Parent.State.BURNED_OUT:
-		mood = "Burned out"
+		mood = tr("Burned out")
 	elif p.state == Parent.State.RESTING:
-		mood = {"feed": "Breastfeeding", "cuddle": "Rocking"}.get(p.care, "Resting")
+		mood = tr({"feed": "Breastfeeding", "burp": "Burping", "cuddle": "Rocking"}.get(p.care, "Resting"), "mood")
 	elif p.stress > Parent.FRAZZLED:
-		mood = "Needs a rest!"
+		mood = tr("Needs a rest!")
 	elif p.stress > 45.0:
-		mood = "Getting stressed"
+		mood = tr("Getting stressed")
 	var room := wide - 14 - _width(mood, 14) - 60 - 8
 	var name_size := mini(17, int(17 * room / _width(p.pname, 17, _bold)))
 	_text(rect.position + Vector2(60, 24), p.pname, name_size, PAPER, false, _bold)

@@ -1,9 +1,9 @@
 class_name Cat
 extends Node3D
-## Wanders, eats, uses its litter box, climbs the counters to push things off,
+## Wanders, naps on the sofa, eats, uses its litter box, climbs the counters to push things off,
 ## and now and then picks a fight with the other cat.
 
-enum Mood { ROAM, SNEAK, JUMP_UP, PAW, JUMP_DOWN, ERRAND, EAT, DIG }
+enum Mood { ROAM, SNEAK, JUMP_UP, PAW, JUMP_DOWN, ERRAND, EAT, DIG, NAP }
 
 const WALK := 1.5
 const RUN := 4.5
@@ -13,13 +13,15 @@ const PAW_TIME := 3.5
 const EAT_TIME := 3.0
 const DIG_TIME := 3.0
 const COUNTER_TOP := 0.81
+const SOFA_TOP := 0.5
+const NAP_TIME := Vector2(12.0, 20.0)
 const SHOO_POINTS := 5
 
 var game: Game
 var cname := ""
 ## Which dish and which box are its own.
 var index := 0
-## The chores it still has to cause, and the one it is on: "cats" or "litter".
+## The chores it still has to cause, and the one it is on: "cats", "litter" or "nap".
 var needs: Array[String] = []
 var errand := ""
 var fighting := false
@@ -42,6 +44,9 @@ var _jump_to := Vector3.ZERO
 var _model: Node3D
 var _legs: Array[MeshInstance3D] = []
 var _tail: Node3D
+var _head: Node3D
+var _eyes: Array[MeshInstance3D] = []
+var _nap_left := 0.0
 
 
 func setup(p_game: Game, p_name: String, look: Dictionary, cell: Vector2i) -> void:
@@ -62,16 +67,18 @@ func build_model(look: Dictionary) -> void:
 	add_child(_model)
 	Props.pill(_model, 0.15, 0.56, Vector3(0, 0.27, 0), fur).rotation.x = PI / 2
 	Props.ball(_model, 0.12, Vector3(0, 0.21, 0.05), belly, Vector3(0.9, 0.8, 1.5))
-	Props.ball(_model, 0.17, Vector3(0, 0.42, 0.31), fur)
+	_head = Node3D.new()
+	_model.add_child(_head)
+	Props.ball(_head, 0.17, Vector3(0, 0.42, 0.31), fur)
 	# Lighter than the fur when nothing else marks it, so the face still reads.
-	Props.ball(_model, 0.08, Vector3(0, 0.37, 0.44), paws if paws != fur else fur.lightened(0.3), Vector3(1, 0.7, 0.7))
-	Props.ball(_model, 0.022, Vector3(0, 0.4, 0.495), Color("f2758a"))
+	Props.ball(_head, 0.08, Vector3(0, 0.37, 0.44), paws if paws != fur else fur.lightened(0.3), Vector3(1, 0.7, 0.7))
+	Props.ball(_head, 0.022, Vector3(0, 0.4, 0.495), Color("f2758a"))
 	for x: float in [-0.09, 0.09]:
 		var ear := marks if pattern == "Patches" and x > 0.0 else points
-		Props.tube(_model, 0.065, 0.14, Vector3(x * 1.1, 0.59, 0.3), ear, 0.005)
+		Props.tube(_head, 0.065, 0.14, Vector3(x * 1.1, 0.59, 0.3), ear, 0.005)
 		if fur.get_luminance() < 0.05:
-			Props.ball(_model, 0.038, Vector3(x * 0.8, 0.46, 0.447), Color("f7cf5e"))
-		Props.ball(_model, 0.03, Vector3(x * 0.8, 0.46, 0.455), Color("2c2433"))
+			Props.ball(_head, 0.038, Vector3(x * 0.8, 0.46, 0.447), Color("f7cf5e"))
+		_eyes.append(Props.ball(_head, 0.03, Vector3(x * 0.8, 0.46, 0.455), Color("2c2433")))
 		for z: float in [-0.17, 0.17]:
 			_legs.append(Props.ball(_model, 0.06, Vector3(x, 0.07, z), paws, Vector3(1, 1.3, 1)))
 	_tail = Node3D.new()
@@ -83,12 +90,12 @@ func build_model(look: Dictionary) -> void:
 			for z: float in [-0.14, -0.03, 0.08]:
 				Props.tube(_model, 0.155, 0.045, Vector3(0, 0.272, z), marks).rotation.x = PI / 2
 			for x: float in [-0.05, 0.0, 0.05]:
-				Props.box(_model, Vector3(0.022, 0.03, 0.12), Vector3(x, 0.575, 0.34), marks, 0.01)
+				Props.box(_head, Vector3(0.022, 0.03, 0.12), Vector3(x, 0.575, 0.34), marks, 0.01)
 			Props.ball(_tail, 0.052, Vector3(0, 0.37, -0.108), marks, Vector3(1, 1.3, 1))
 		"Patches":
 			Props.ball(_model, 0.11, Vector3(0.07, 0.34, -0.1), marks)
 			Props.ball(_model, 0.1, Vector3(-0.07, 0.33, 0.06), marks)
-			Props.ball(_model, 0.09, Vector3(0.07, 0.49, 0.34), marks)
+			Props.ball(_head, 0.09, Vector3(0.07, 0.49, 0.34), marks)
 	var collar: Color = Looks.COLLARS[look.collar]
 	if collar.a > 0.0:
 		Props.tube(_model, 0.15, 0.045, Vector3(0, 0.345, 0.2), collar).rotation.x = 0.95
@@ -125,6 +132,10 @@ func _physics_process(delta: float) -> void:
 			_paw()
 		Mood.EAT:
 			_eat()
+		Mood.NAP:
+			_nap_left -= delta
+			if _nap_left <= 0.0:
+				_jump_off()
 		Mood.DIG:
 			if _mood_time >= DIG_TIME:
 				_finish_errand()
@@ -180,7 +191,36 @@ func run_errand(what: String) -> void:
 	_speed = SNEAK_SPEED
 
 
+## Heads for the sofa to sleep a while.
+func nap_on(station: Station) -> void:
+	errand = "nap"
+	perch = station
+	_become(Mood.ERRAND)
+	go_to(_below_perch())
+
+
+func napping() -> bool:
+	return mood == Mood.NAP
+
+
+func wake() -> void:
+	game.sfx.play("meow")
+	_jump_off()
+
+
 func _begin_errand() -> void:
+	if errand == "nap":
+		# Somebody may have sat down there first.
+		if perch.user or perch.cat:
+			perch = null
+			errand = ""
+			_become(Mood.ROAM)
+			return
+		perch.cat = self
+		_jump_from = position
+		_jump_to = perch.position + Vector3(0, SOFA_TOP, 0.08)
+		_become(Mood.JUMP_UP)
+		return
 	if perch.kind == "bowl":
 		var out := perch.edge()
 		_model.rotation.y = atan2(-out.x, -out.y)
@@ -256,7 +296,13 @@ func _jump() -> void:
 		var out := Vector3(perch.edge().x, 0, perch.edge().y)
 		var look := out - Vector3(absf(out.z), 0, absf(out.x)) * 0.6
 		_model.rotation.y = atan2(look.x, look.z)
-		_become(Mood.PAW)
+		if errand == "nap":
+			# Along the cushions, one side to the room.
+			_model.rotation.y = PI / 2
+			_nap_left = randf_range(NAP_TIME.x, NAP_TIME.y)
+			_become(Mood.NAP)
+		else:
+			_become(Mood.PAW)
 		return
 	perch = null
 	_become(Mood.ROAM)
@@ -269,7 +315,7 @@ func _paw() -> void:
 	perch.push(paw_progress())
 	if _mood_time >= PAW_TIME:
 		perch.knock_off()
-		game.hud.popup(position, "Bad %s!" % cname, Hud.RED)
+		game.hud.popup(position, "Bad %s!", Hud.RED, cname)
 		_jump_off()
 
 
@@ -285,6 +331,7 @@ func shoo(p: Parent) -> void:
 
 
 func _jump_off() -> void:
+	errand = ""
 	perch.cat = null
 	_jump_from = position
 	_jump_to = House.to_world(_below_perch())
@@ -303,6 +350,7 @@ func _animate() -> void:
 	elif mood == Mood.DIG:
 		tilt = -0.28
 	_model.rotation.x = tilt
+	_curl_up(mood == Mood.NAP)
 	if mood == Mood.DIG and _mood_time > DIG_TIME * 0.6:
 		# And cover it up after.
 		_legs[1].position = Vector3(-0.09, 0.1, 0.22 + sin(game.clock * 16.0) * 0.1)
@@ -312,4 +360,18 @@ func _animate() -> void:
 		_legs[1].position = Vector3(-0.12, 0.16 + tap * 0.1, 0.24 + tap * 0.14)
 	else:
 		_legs[1].position = Vector3(-0.09, _legs[1].position.y, 0.17)
-	_tail.rotation.z = sin(game.clock * 3.0 + position.x) * 0.35
+	if mood != Mood.NAP:
+		_tail.rotation.z = sin(game.clock * 3.0 + position.x) * 0.35
+
+
+## Belly down, head on its paws, tail around it, and breathing slowly.
+func _curl_up(curled: bool) -> void:
+	var breath := sin(game.clock * 2.0) * 0.025
+	_model.position.y = -0.11 if curled else 0.0
+	_model.scale = Vector3(1.25 + breath, 0.95 + breath, 0.85) if curled else Vector3.ONE
+	_head.position = Vector3(0.06, -0.17, 0) if curled else Vector3.ZERO
+	_head.rotation = Vector3(0, -0.9, 0) if curled else Vector3.ZERO
+	for eye in _eyes:
+		eye.scale = Vector3(1.3, 0.25, 1.0) if curled else Vector3.ONE
+	_tail.position = Vector3(-0.14, 0.12, -0.26) if curled else Vector3(0, 0.34, -0.26)
+	_tail.rotation = Vector3(PI / 2, -0.5, 0) if curled else Vector3(0, 0, _tail.rotation.z)

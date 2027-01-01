@@ -94,6 +94,7 @@ func _build_people() -> void:
 		var button: Button = _main._button(_nurse_row, "", func() -> void:
 			_choice.parent_looks[i].nurses = 1 - _choice.parent_look(i).nurses
 			refresh())
+		button.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		button.toggle_mode = true
 		button.custom_minimum_size = Vector2(120, 44)
 		button.add_theme_font_size_override("font_size", 17)

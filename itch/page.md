@@ -22,7 +22,7 @@ Metadata tab, after saving:
 - **Players:** 1 to 2, local and online multiplayer
 - **Inputs:** Keyboard, Gamepad (any), Touchscreen
 - **Average session:** A few minutes
-- **Language:** English
+- **Language:** English, Portuguese (Brazil)
 
 ## Images
 
@@ -49,13 +49,13 @@ Paste into the editor's HTML view.
 ```html
 <p><strong>One newborn. Two cats. Eight hours until morning.</strong></p>
 <p>It's ten at night and the baby is finally asleep. It won't last.</p>
-<p>Two Tired is a co-op game for the couch or online, about getting through one night together: warm the bottle, change the diaper, do the laundry, scoop the litter, and stop the cats from wrecking the kitchen. Somewhere in there, try to sit down.</p>
-<p>A night takes four minutes.</p>
+<p>Two Tired is a co-op game for the couch or online, about getting through one night together: warm the bottle, change the diaper, burp the baby, wash and dry the laundry, scoop the litter, and stop the cats from wrecking the kitchen. Somewhere in there, try to sit down.</p>
+<p>A night takes four minutes. Play in English or Brazilian Portuguese.</p>
 
 <h2>What you're up against</h2>
 <ul>
 <li><strong>A to-do list that keeps growing.</strong> Late chores cost points, and a baby left waiting starts to cry.</li>
-<li><strong>Two cats with opinions.</strong> They fight, and they climb the counters to push things off. Shoo them in time or clean up after them.</li>
+<li><strong>Two cats with opinions.</strong> They fight, and they climb the counters to push things off. Shoo them in time or clean up after them. Now and then one just naps on the sofa.</li>
 <li><strong>Your own stress.</strong> It always climbs. Nap, sit down or hug before you burn out. If you both burn out at once, the night is over.</li>
 </ul>
 

@@ -208,6 +208,8 @@ func _goal(game: Game, p: Parent) -> Node3D:
 		Items.BABY:
 			if p.can_nurse() and chores.active("feed"):
 				return game.station("rocker")
+			if chores.active("burp"):
+				return baby
 			if chores.active("diaper"):
 				return game.station("table")
 			return game.station("rocker") if chores.active("cuddle") else game.station("crib")
@@ -229,6 +231,8 @@ func _goal(game: Game, p: Parent) -> Node3D:
 			return game.station("washer")
 		Items.LITTER:
 			return _dirty_box(game) if _dirty_box(game) else game.station("bin")
+		Items.WET_LAUNDRY:
+			return game.station("dryer")
 		Items.CLEAN_LAUNDRY:
 			return game.station("wardrobe")
 	var other := game.partner(p)
@@ -239,7 +243,7 @@ func _goal(game: Game, p: Parent) -> Node3D:
 	if game.cats.fight:
 		options.append(game.cats.fight)
 	for s in game.stations:
-		if s.cat:
+		if s.cat and not s.cat.napping():
 			options.append(s)
 	options.append_array(game.dropped.filter(func(thing: Dropped) -> bool: return thing.landed))
 	# With both ways open, a bottle is for when nobody is about to breastfeed.
@@ -253,9 +257,11 @@ func _goal(game: Game, p: Parent) -> Node3D:
 		options.append(_counter(game, true) if _counter(game, true) else game.station("rack"))
 	if chores.active("diaper") and baby.place == game.station("table"):
 		options.append(game.station("diapers"))
-	elif (chores.active("diaper") or chores.active("cuddle")) and baby.place is Station:
+	elif (chores.active("burp") or chores.active("diaper") or chores.active("cuddle")) and baby.place is Station:
 		options.append(baby.place)
-	if game.station("washer").item == Items.CLEAN_LAUNDRY:
+	if game.station("dryer").item == Items.CLEAN_LAUNDRY:
+		options.append(game.station("dryer"))
+	if game.station("washer").item == Items.WET_LAUNDRY:
 		options.append(game.station("washer"))
 	if chores.active("cats") and (alone or other.held != Items.CAT_FOOD):
 		options.append(game.station("cat_food"))

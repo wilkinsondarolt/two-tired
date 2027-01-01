@@ -127,7 +127,7 @@ func _buttons() -> Array[Dictionary]:
 func _draw() -> void:
 	if upright():
 		draw_rect(Rect2(Vector2.ZERO, size), Hud.INK)
-		_word(size * 0.5, "Turn your phone sideways", 56, Hud.PAPER)
+		_word(size * 0.5, tr("Turn your phone sideways"), 56, Hud.PAPER)
 		return
 	if not playing():
 		return
@@ -146,7 +146,7 @@ func _draw() -> void:
 			for x: float in [-9.0, 3.0]:
 				draw_rect(Rect2(entry.at + Vector2(x, -9), Vector2(6, 18)), Hud.PAPER)
 		else:
-			_word(entry.at, entry.text, 24 if entry.name == "use" else 17, Color.WHITE)
+			_word(entry.at, tr(entry.text), 24 if entry.name == "use" else 17, Color.WHITE)
 
 
 func _word(at: Vector2, text: String, font_size: int, color: Color) -> void:
