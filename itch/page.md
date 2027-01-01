@@ -55,8 +55,8 @@ Paste into the editor's HTML view.
 <h2>What you're up against</h2>
 <ul>
 <li><strong>A to-do list that keeps growing.</strong> Late chores cost points, and a baby left waiting starts to cry.</li>
-<li><strong>Two cats with opinions.</strong> They fight, and they climb the counters to push things off. Shoo them in time or clean up after them. Now and then one just naps on the sofa.</li>
-<li><strong>Your own stress.</strong> It always climbs. Nap, sit down or hug before you burn out. If you both burn out at once, the night is over.</li>
+<li><strong>Two cats with opinions.</strong> They fight, and they climb the counters to push things off. Shoo them in time or clean up after them. Now and then one just naps on the sofa, or on your side of the bed.</li>
+<li><strong>Your own stress.</strong> It always climbs. Nap, sit down, take a bath or hug before you burn out. If you both burn out at once, the night is over.</li>
 </ul>
 
 <h2>Three ways to play</h2>

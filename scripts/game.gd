@@ -6,7 +6,7 @@ signal finished(result: Dictionary)
 
 const NIGHT := 240.0
 const STARS: Array[int] = [200, 375, 550]
-## One person doing two jobs gets a slower list and lower goals.
+## One person doing two jobs gets slower chores and cats, and lower goals.
 const SOLO_EASE := 1.35
 ## A solo parent gets a smaller break, the goals of a couple, and more stress.
 const LONE_EASE := 1.2
@@ -98,10 +98,15 @@ func start() -> void:
 	hud.visible = true
 
 
-## For the title: everybody asleep on the sofa, seen up close.
+## For the title: everybody asleep on the sofa, seen up close. It is turned to
+## the camera for the picture, with the kitchen behind it.
 func pose_family() -> void:
 	posing = true
 	var sofa := stations.filter(func(s: Station) -> bool: return s.kind == "sofa")
+	# The far seat in the room is the left one in the picture.
+	sofa.reverse()
+	for i in sofa.size():
+		sofa[i].pose(Vector2i(9 + i, 6))
 	for p in parents:
 		p.rest_at(sofa[p.index])
 	baby.move_to(parents[0])
@@ -169,10 +174,14 @@ func _build_stations() -> void:
 			if not House.KINDS.has(letter):
 				continue
 			var cells: Array[Vector2i] = [cell]
-			if letter in ["Z", "w"]:
+			if letter in ["Z", "w", "V"]:
 				if House.at(cell + Vector2i.UP) == letter:
 					continue
 				cells.append(cell + Vector2i.DOWN)
+			elif letter == "N":
+				if House.at(cell + Vector2i.LEFT) == letter:
+					continue
+				cells.append(cell + Vector2i.RIGHT)
 			var s := Station.new()
 			world.add_child(s)
 			s.setup(self, House.KINDS[letter], cells)
@@ -200,7 +209,7 @@ func _build_light() -> void:
 	_sun.shadow_enabled = true
 	_sun.directional_shadow_max_distance = 40.0
 	add_child(_sun)
-	for spot: Vector3 in [Vector3(-5.5, 2.2, -3), Vector3(3.5, 2.4, -2.6), Vector3(-6.5, 2.0, 2.6), Vector3(0.5, 2.2, 2.6), Vector3(6.5, 2.2, 2.6)]:
+	for spot: Vector3 in [Vector3(-7, 2.2, -3), Vector3(-2, 2.2, -3), Vector3(5, 2.4, -2.6), Vector3(-6.5, 2.0, 2.6), Vector3(0.5, 2.2, 2.6), Vector3(6.5, 2.2, 2.6)]:
 		var lamp := OmniLight3D.new()
 		lamp.position = spot
 		lamp.omni_range = 5.5
@@ -223,6 +232,7 @@ func _fit_camera() -> void:
 
 ## 0 is ten at night, 1 is six in the morning.
 func _set_daylight(t: float) -> void:
+	House.set_clock(world, t)
 	var dawn := smoothstep(0.62, 1.0, t)
 	var sky := Color("1d1f45").lerp(Color("e88f7a"), smoothstep(0.6, 0.85, t)).lerp(Color("bfe3f5"), smoothstep(0.85, 1.0, t))
 	_env.background_color = Color("17152b").lerp(Color("6d7fa8"), dawn)
@@ -310,11 +320,14 @@ func targets(p: Parent) -> Array[Node3D]:
 	return found
 
 
-## The bed is two cells long, so reach it from anywhere along its side.
+## The bed, the bathtub and the wardrobe are two cells long, so reach them from
+## anywhere along their side.
 func nearest_point(thing: Node3D, from: Vector3) -> Vector3:
 	var spot := thing.global_position
-	if thing is Station and thing.kind == "bed":
+	if thing is Station and thing.kind in ["bed", "tub"]:
 		spot.z = clampf(from.z, spot.z - 0.5, spot.z + 0.5)
+	elif thing is Station and thing.kind == "wardrobe":
+		spot.x = clampf(from.x, spot.x - 0.5, spot.x + 0.5)
 	spot.y = from.y
 	return spot
 
@@ -332,6 +345,8 @@ func stress_rate(p: Parent) -> float:
 	if p.held == Items.DIRTY_DIAPER:
 		rate += 0.6
 	rate = minf(rate, MAX_STRESS_RATE)
+	if p.fresh > 0.0:
+		rate *= Parent.FRESH_RATE
 	return rate * LONE_STRESS if night_setup.is_lone() else rate
 
 
@@ -365,7 +380,7 @@ func add_mess(pos: Vector3, of := Items.NONE) -> void:
 
 ## Lands next to the station, on a clear cell if there is one.
 func drop(item: int, from: Vector3, station_below: Station) -> void:
-	var front := House.to_cell(station_below.position) + station_below.edge()
+	var front := station_below.front_cell()
 	var across := Vector2i(station_below.edge().y, station_below.edge().x)
 	var landing := front
 	for cell: Vector2i in [front, front + across, front - across]:

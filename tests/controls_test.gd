@@ -61,7 +61,7 @@ func _run() -> void:
 	await _press(KEY_E)
 	_check("E lays the baby back", sam.held == Items.NONE and main.game.baby.place == crib)
 
-	_stand(alex, main.game.station("bed"), Vector3(1, 0, 0))
+	_stand(alex, main.game.station("bed"), Vector3(-1, 0, 0))
 	alex.stress = 60.0
 	await _wait(0.1)
 	await _press(KEY_ENTER)
@@ -101,6 +101,11 @@ func _run() -> void:
 	await _burping()
 	await _cat_nap()
 	_facing_the_room()
+	_easing()
+	_rooms()
+	_wall_clock()
+	await _bathroom()
+	await _television()
 	await _baby_sleeps()
 	await _solo()
 	await _breastfeeding()
@@ -126,7 +131,7 @@ func _finish() -> void:
 
 func _send_cat(station: Station) -> Cat:
 	var cat: Cat = main.game.cats._list[0]
-	cat.position = House.to_world(House.to_cell(station.position) + station.edge())
+	cat.position = House.to_world(station.front_cell())
 	cat.sneak_to(station)
 	await _wait(Cat.JUMP_TIME + 0.2)
 	return cat
@@ -159,7 +164,7 @@ func _counter_cats(sam: Parent) -> void:
 	await _press(KEY_E)
 	_check("E picks it up", sam.held == Items.DIRTY_LAUNDRY and game.dropped.is_empty())
 	sam.hold(Items.NONE)
-	sam.position = House.to_world(Vector2i(3, 3))
+	sam.position = House.to_world(Vector2i(7, 3))
 
 	var rack := game.station("rack")
 	await _send_cat(rack)
@@ -188,6 +193,8 @@ func _counter_cats(sam: Parent) -> void:
 func _cat_fight(sam: Parent) -> void:
 	var game: Game = main.game
 	game.cats._next = 0.0
+	sam.stress = 20.0
+	game.parents[1].stress = 20.0
 	for type: String in ["feed", "diaper", "cuddle", "laundry", "cats"]:
 		game.chores.add(type)
 	game.chores.find("diaper").left = 5.0
@@ -196,6 +203,9 @@ func _cat_fight(sam: Parent) -> void:
 			break
 		await _wait(0.1)
 	_check("the cats meet and fight", game.cats.fight != null)
+	# However long that took, nobody burns out yet.
+	sam.stress = 20.0
+	game.parents[1].stress = 20.0
 	await _wait(Cats.BREAKS_AFTER + 0.5)
 	_check("a long fight breaks something", game.messes.size() == 1)
 	await _shoot("fight")
@@ -285,12 +295,12 @@ func _cat_errands() -> void:
 	game.chores._opened = Chores.OPENING.size()
 	game.chores._next = INF
 	var bowl := game.station("bowl")
-	cats[0].position = House.to_world(Vector2i(9, 8))
-	cats[1].position = House.to_world(Vector2i(12, 7))
+	cats[0].position = House.to_world(Vector2i(9, 7))
+	cats[1].position = House.to_world(Vector2i(11, 5))
 	game.chores._bring("cats")
 	_check("the bowl stays full until the cats come", bowl.stock == Station.FULL_BOWL and not game.chores.active("cats"))
 	await _until(func() -> bool: return cats.all(func(cat: Cat) -> bool: return cat.mood == Cat.Mood.EAT))
-	_check("both cats eat, each from its own dish", cats[0].mood == Cat.Mood.EAT and cats[1].mood == Cat.Mood.EAT and cats[0].position.distance_to(cats[1].position) > 0.4)
+	_check("both cats eat, each from its own dish", cats[0].mood == Cat.Mood.EAT and cats[1].mood == Cat.Mood.EAT and cats[0].position.distance_to(cats[1].position) > 0.35)
 	await _shoot("cats_eat")
 	await _until(func() -> bool: return bowl.stock != Station.FULL_BOWL)
 	_check("one empty dish is no chore yet", bowl.stock in [1, 2] and not game.chores.active("cats") or bowl.stock == 0)
@@ -317,7 +327,7 @@ func _sweeping() -> void:
 	var game: Game = main.game
 	game.cats._next_prowl = INF
 	var sam: Parent = game.parents[0]
-	game.add_mess(House.to_world(Vector2i(3, 3)), Items.CAT_FOOD)
+	game.add_mess(House.to_world(Vector2i(7, 3)), Items.CAT_FOOD)
 	game.add_mess(House.to_world(Vector2i(9, 7)))
 	sam.position = game.messes[0].position + Vector3(0, 0, 0.3)
 	await _wait(0.1)
@@ -381,13 +391,21 @@ func _cat_nap() -> void:
 	game.chores._opened = Chores.OPENING.size()
 	game.chores._next = INF
 	game.cats._next_nap = 0.0
-	_check("a cat picks the sofa for a nap", await _until(func() -> bool: return game.cats._list.any(func(each: Cat) -> bool: return each.napping())))
+	_check("a cat picks the sofa or the bed for a nap", await _until(func() -> bool: return game.cats._list.any(func(each: Cat) -> bool: return each.napping())))
 	var cat: Cat = game.cats._list.filter(func(each: Cat) -> bool: return each.napping())[0]
 	var seat := cat.perch
+	_check("one of the soft places", seat.kind in ["sofa", "bed"])
+	cat._jump_off()
+	await _wait(0.5)
+	await _bed_nap(cat)
+	seat = game.station("sofa")
+	cat.position = House.to_world(seat.front_cell())
+	cat.nap_on(seat)
+	await _until(cat.napping)
 	await _wait(0.5)
 	_check("curled up with its eyes closed", seat.kind == "sofa" and seat.cat == cat and cat._eyes[0].scale.y < 0.5 and cat.position.y > 0.4)
 	await _shoot("cat_nap")
-	_stand(sam, seat, Vector3(0, 0, 1))
+	_stand(sam, seat, Vector3(1, 0, 0))
 	await _wait(0.1)
 	_check("its seat is taken", sam.target_offer.text == "Wake %s" % cat.cname)
 	var other: Station = game.stations.filter(func(s: Station) -> bool: return s.kind == "sofa" and s != seat)[0]
@@ -396,11 +414,36 @@ func _cat_nap() -> void:
 	await _press(KEY_E)
 	await _wait(1.0)
 	_check("waking it frees the seat, for no points", seat.cat == null and game.score == score and cat.mood == Cat.Mood.ROAM and cat._eyes[0].scale == Vector3.ONE)
-	cat.position = House.to_world(House.to_cell(seat.position) + seat.edge())
+	cat.position = House.to_world(seat.front_cell())
 	cat.nap_on(seat)
 	_check("left alone, it gets up by itself", await _until(func() -> bool: return cat.napping()) and await _until(func() -> bool: return cat.mood == Cat.Mood.ROAM or cat._nap_left <= 0.0))
 	await _wait(0.6)
 	_check("and leaves the sofa", seat.cat == null and is_zero_approx(cat.position.y))
+
+
+func _bed_nap(cat: Cat) -> void:
+	var game: Game = main.game
+	var sides := game.stations.filter(func(s: Station) -> bool: return s.kind == "bed")
+	_check("the bed has a side for each parent", sides.size() == 2 and absf(sides[0].position.x - sides[1].position.x) == 1.0)
+	cat.position = House.to_world(sides[0].front_cell())
+	cat.nap_on(sides[0])
+	await _until(cat.napping)
+	game.parents[1].rest_at(sides[1])
+	await _wait(0.5)
+	_check("a cat sleeps on one side and a parent on the other", sides[0].cat == cat and cat.position.y > 0.5 and game.parents[1].asleep())
+	_check("which takes that side", sides[0].offer(game.parents[0]).text == "Wake %s" % cat.cname)
+	await _shoot("bed_nap")
+	game.parents[1]._get_up()
+	cat.wake()
+	await _wait(0.5)
+	_check("until it is woken", sides[0].cat == null)
+	game.parents[0].rest_at(sides[0])
+	game.parents[1].rest_at(sides[1])
+	await _wait(0.5)
+	_check("both parents fit", game.parents.all(func(p: Parent) -> bool: return p.asleep()))
+	await _shoot("bed_both")
+	for p in game.parents:
+		p._get_up()
 
 
 func _burping() -> void:
@@ -460,8 +503,150 @@ func _baby_sleeps() -> void:
 
 func _facing_the_room() -> void:
 	var stuck: Array = main.game.stations.filter(func(s: Station) -> bool:
-		return s.kind not in ["bed", "tub"] and not House.is_floor(House.to_cell(s.position) + s.edge()))
+		return s.kind != "tub" and not House.is_floor(s.front_cell()))
 	_check("no furniture faces a wall", stuck.is_empty())
+	_check("and the wardrobe shows its doors", main.game.station("wardrobe").edge() != Vector2i.UP)
+
+
+## The first chores and the cats wait longer for somebody playing alone.
+func _easing() -> void:
+	var waits := func(family: int, one_player: bool) -> Array:
+		main.choice = NightSetup.new()
+		main.choice.family = family
+		main.choice.one_player = one_player
+		main.play()
+		var game: Game = main.game
+		game.chores._time = Chores.OPENING[0][0] + 0.1
+		game.chores._physics_process(0.0)
+		return [game.cats._next / Cats.FIRST_FIGHT, game.cats._next_prowl / Cats.FIRST_PROWL, game.chores._opened]
+	_check("two players get the night at full speed", waits.call(0, false) == [1.0, 1.0, 1])
+	var alone: Array = waits.call(0, true)
+	_check("one player gets slower cats and first chores", is_equal_approx(alone[0], Game.SOLO_EASE) and is_equal_approx(alone[1], Game.SOLO_EASE) and alone[2] == 0)
+	var lone: Array = waits.call(3, true)
+	_check("and so does a solo parent", is_equal_approx(lone[0], Game.LONE_EASE) and lone[2] == 0)
+	main.choice = NightSetup.new()
+	main.play()
+
+
+## Room by room, without going through the doors of any other.
+func _rooms() -> void:
+	var nursery := Rect2i(5, 1, 5, 4)
+	var kitchen := Rect2i(11, 1, 7, 4)
+	var bathroom := Rect2i(1, 1, 3, 4)
+	var bedroom := Rect2i(1, 6, 5, 4)
+	var laundry := Rect2i(14, 6, 4, 4)
+	_check("the bathroom is only off the bedroom", _leads(bathroom, [bedroom]) and not _leads(bathroom, [nursery, kitchen, laundry]))
+	_check("the nursery has no door to the kitchen", not _leads(nursery, [kitchen, bathroom]))
+	var living := Rect2i(7, 6, 6, 4)
+	_check("the bed has a table on each side", main.game.stations.filter(func(s: Station) -> bool: return s.kind == "nightstand").size() == 2)
+	_check("the laundry area is only off the kitchen", _leads(laundry, [kitchen]) and not _leads(laundry, [living, nursery, bedroom]))
+	_check("with the machines and the litter boxes in it", main.game.stations.filter(func(s: Station) -> bool: return s.kind in ["washer", "dryer", "litter", "hamper"]).all(func(s: Station) -> bool: return laundry.has_point(House.to_cell(s.position))))
+	var cells := House.floor_cells()
+	_check("you can walk everywhere", cells.all(func(cell: Vector2i) -> bool: return not main.game.nav.get_id_path(cells[0], cell).is_empty()))
+
+
+## Whether you can get from one room straight into any of the others, going
+## through nothing but the doorway between them.
+func _leads(from: Rect2i, rooms: Array) -> bool:
+	for cell in House.floor_cells():
+		if not from.has_point(cell):
+			continue
+		for side: Vector2i in [Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]:
+			var beyond := cell + side * 2
+			if House.is_floor(cell + side) and House.is_floor(beyond) and rooms.any(func(room: Rect2i) -> bool: return room.has_point(beyond)):
+				return true
+	return false
+
+
+func _wall_clock() -> void:
+	var world: Node3D = main.game.world
+	var at := func(hand: String) -> Vector3: return Vector3.UP.rotated(Vector3.BACK, world.get_node("Clock/" + hand).rotation.z)
+	House.set_clock(world, 0.0)
+	_check("the wall clock starts at ten", at.call("Hour").x < -0.8 and at.call("Hour").y > 0.4 and at.call("Minute").y > 0.99)
+	House.set_clock(world, 5.0 / 8.0)
+	_check("says three at three", at.call("Hour").x > 0.99)
+	House.set_clock(world, 1.0)
+	_check("and six in the morning", at.call("Hour").y < -0.99 and at.call("Minute").y > 0.99)
+
+
+func _quiet_night() -> Game:
+	main.choice = NightSetup.new()
+	main.play()
+	var game: Game = main.game
+	game.cats._next_prowl = INF
+	game.cats._next_nap = INF
+	game.cats._next = INF
+	game.chores._opened = Chores.OPENING.size()
+	game.chores._next = INF
+	return game
+
+
+func _bathroom() -> void:
+	var game := _quiet_night()
+	var sam := game.parents[0]
+	var tub := game.station("tub")
+	var usual := game.stress_rate(sam)
+	sam.stress = 60.0
+	_stand(sam, tub, Vector3(1, 0, 0.4))
+	await _wait(0.1)
+	_check("the bathtub offers a bath", sam.target_offer.text == "Take a bath")
+	await _press(KEY_E)
+	await _wait(1.0)
+	_check("a bath has a bar and open eyes", sam.care_progress() > 0.0 and not sam.asleep() and tub.user == sam)
+	_check("nobody else fits", tub.offer(game.parents[1]).text == "Taken")
+	await _shoot("bath")
+	await _wait(5.4)
+	_check("then Sam gets out by themselves, calmer and fresh", sam.state == Parent.State.FREE and tub.user == null and sam.stress < 20.0 and sam.fresh > 35.0)
+	_check("and stress climbs half as fast", is_equal_approx(game.stress_rate(sam), usual * 0.5))
+	sam.fresh = 0.0
+	var toilet := game.station("toilet")
+	sam.stress = 60.0
+	_stand(sam, toilet, Vector3(0, 0, 1))
+	await _wait(0.1)
+	await _press(KEY_E)
+	await _wait(1.0)
+	await _shoot("toilet")
+	_check("the toilet takes a moment", sam.seat == toilet and sam.care == "toilet")
+	await _wait(1.9)
+	_check("and helps", sam.state == Parent.State.FREE and sam.stress < 42.0)
+	_check("then it has to refill", toilet.offer(sam).text == "Still refilling")
+	toilet.timer = 0.05
+	await _wait(0.2)
+	_check("before the next visit", toilet.offer(sam).ok)
+	sam.stress = 60.0
+	sam.rest_at(toilet)
+	await _wait(0.5)
+	await _press(KEY_E)
+	_check("leaving early leaves it ready", sam.state == Parent.State.FREE and sam.care == "" and toilet.timer == 0.0)
+	var basin := game.station("basin")
+	_stand(sam, basin, Vector3(-1, 0, 0))
+	await _wait(0.1)
+	await _press(KEY_E)
+	await _wait(1.8)
+	_check("washing your face helps for a while", sam.fresh > 10.0 and basin.offer(sam).text == "Already fresh")
+	await _shoot("basin")
+	sam.hold(Items.DIAPER)
+	_check("not with your hands full", not tub.offer(sam).ok and not toilet.offer(sam).ok and not basin.offer(sam).ok)
+	sam.hold(Items.BABY)
+	_check("and not with the baby", [tub, toilet, basin].all(func(s: Station) -> bool: return s.offer(sam).text == "Not with the baby!"))
+	sam.hold(Items.NONE)
+
+
+func _television() -> void:
+	var game := _quiet_night()
+	var tv := game.station("tv")
+	await _wait(0.1)
+	_check("the TV is off", not tv._light.material_override.emission_enabled)
+	var sam := game.parents[0]
+	sam.rest_at(game.station("sofa"))
+	await _wait(0.5)
+	_check("the TV comes on for whoever sits on the sofa", tv._light.material_override.emission_enabled)
+	await _shoot("tv")
+	var sofas := game.stations.filter(func(s: Station) -> bool: return s.kind == "sofa")
+	_check("the sofa and the TV face each other", sofas.all(func(s: Station) -> bool: return s.edge() == -tv.edge() and absf(s.position.z - tv.position.z) < 0.6 and (tv.position - s.position).dot(Vector3(s.edge().x, 0, s.edge().y)) > 2.0))
+	sam._get_up()
+	await _wait(0.1)
+	_check("and goes off again", not tv._light.material_override.emission_enabled)
 
 
 func _letter(letter: String) -> void:

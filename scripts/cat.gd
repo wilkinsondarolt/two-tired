@@ -1,6 +1,6 @@
 class_name Cat
 extends Node3D
-## Wanders, naps on the sofa, eats, uses its litter box, climbs the counters to push things off,
+## Wanders, naps on the sofa or the bed, eats, uses its litter box, climbs the counters to push things off,
 ## and now and then picks a fight with the other cat.
 
 enum Mood { ROAM, SNEAK, JUMP_UP, PAW, JUMP_DOWN, ERRAND, EAT, DIG, NAP }
@@ -14,6 +14,7 @@ const EAT_TIME := 3.0
 const DIG_TIME := 3.0
 const COUNTER_TOP := 0.81
 const SOFA_TOP := 0.5
+const BED_TOP := 0.55
 const NAP_TIME := Vector2(12.0, 20.0)
 const SHOO_POINTS := 5
 
@@ -191,7 +192,7 @@ func run_errand(what: String) -> void:
 	_speed = SNEAK_SPEED
 
 
-## Heads for the sofa to sleep a while.
+## Heads for a soft spot to sleep a while.
 func nap_on(station: Station) -> void:
 	errand = "nap"
 	perch = station
@@ -218,7 +219,7 @@ func _begin_errand() -> void:
 			return
 		perch.cat = self
 		_jump_from = position
-		_jump_to = perch.position + Vector3(0, SOFA_TOP, 0.08)
+		_jump_to = perch.to_global(Vector3(0, SOFA_TOP, 0.08) if perch.kind == "sofa" else Vector3(0, BED_TOP, 0.5))
 		_become(Mood.JUMP_UP)
 		return
 	if perch.kind == "bowl":
@@ -261,7 +262,7 @@ func sneak_to(station: Station) -> void:
 
 
 func _below_perch() -> Vector2i:
-	return House.to_cell(perch.position) + perch.edge()
+	return perch.front_cell()
 
 
 func _become(next: Mood) -> void:
@@ -297,8 +298,8 @@ func _jump() -> void:
 		var look := out - Vector3(absf(out.z), 0, absf(out.x)) * 0.6
 		_model.rotation.y = atan2(look.x, look.z)
 		if errand == "nap":
-			# Along the cushions, one side to the room.
-			_model.rotation.y = PI / 2
+			# Across the seat, one side to the room.
+			_model.rotation.y = atan2(out.x, out.z) + PI / 2
 			_nap_left = randf_range(NAP_TIME.x, NAP_TIME.y)
 			_become(Mood.NAP)
 		else:

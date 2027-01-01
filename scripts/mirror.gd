@@ -53,7 +53,7 @@ func pack() -> Array:
 
 func _pack_parent(p: Parent) -> Array:
 	return [p.position, p.facing_angle(), p.state, p.held, p.stress, p.moves,
-		game.stations.find(p.seat), p.care, p.care_time, p.work_left, p.work_total, p._burnout_left]
+		game.stations.find(p.seat), p.care, p.care_time, p.work_left, p.work_total, p._burnout_left, p.fresh]
 
 
 func _pack_cat(cat: Cat) -> Array:
@@ -113,6 +113,7 @@ func _apply_parent(p: Parent, s: Array) -> void:
 	p.work_left = s[9]
 	p.work_total = s[10]
 	p._burnout_left = s[11]
+	p.fresh = s[12]
 	p._shape.disabled = p.state in [Parent.State.RESTING, Parent.State.BURNED_OUT]
 	p.far_spot = s[0]
 	p.far_angle = s[1]

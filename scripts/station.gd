@@ -11,8 +11,11 @@ const BOTTLES := 2
 ## One dish per cat, one bit each.
 const FULL_BOWL := 3
 const FOOD_SHAPE := Vector3(1, 0.4, 1)
-const SEATS: Array[String] = ["bed", "sofa", "rocker"]
-const REST_RATE := {"bed": 13.0, "sofa": 8.0, "rocker": 5.0}
+const REST_RATE := {"bed": 13.0, "sofa": 8.0, "rocker": 5.0, "tub": 8.0, "toilet": 10.0}
+## The bathroom: you get up once you're done, and no noise gets in there.
+const VISIT := {"tub": 6.0, "toilet": 2.5}
+## Until the toilet can be used again.
+const REFILL_TIME := 40.0
 
 var kind := ""
 var game: Game
@@ -26,6 +29,7 @@ var timer := 0.0
 
 var _item_node: Node3D
 var _props: Array[Node3D] = []
+var _cell := Vector2i.ZERO
 var _front := Vector2i.DOWN
 var _drum: Node3D
 var _light: MeshInstance3D
@@ -44,18 +48,34 @@ func setup(p_game: Game, p_kind: String, cells: Array[Vector2i]) -> void:
 		stock = BOTTLES
 	elif kind == "bowl":
 		stock = FULL_BOWL
-	# The long ones lie along their wall; everything else turns to face the room.
-	if kind not in ["bed", "tub"]:
+	_cell = cells[0]
+	# The bed has its head and the tub its taps at a wall; everything else turns
+	# to face the room.
+	if kind == "bed":
+		_front = Vector2i.UP
+	elif kind != "tub":
 		_front = House.front(cells[0])
 	rotation.y = atan2(_front.x, _front.y)
 	StationLook.build(self)
 	_refresh()
 
 
+## Puts it somewhere else for a picture, turned to the camera.
+func pose(cell: Vector2i) -> void:
+	position = House.to_world(cell)
+	_cell = cell
+	_front = Vector2i.DOWN
+	rotation.y = 0.0
+
+
 func _physics_process(delta: float) -> void:
 	if not game.running:
 		return
-	if kind == "rocker":
+	if kind == "toilet":
+		timer = maxf(0.0, timer - delta)
+	elif kind == "tv":
+		_flicker()
+	elif kind == "rocker":
 		rotation.x = lerp_angle(rotation.x, sway(), minf(1.0, delta * 12.0))
 	elif kind == "warmer" and item != Items.NONE:
 		_run_warmer(delta)
@@ -73,6 +93,18 @@ func _physics_process(delta: float) -> void:
 		if timer >= DRY_TIME and not game.puppet:
 			_set_item(Items.CLEAN_LAUNDRY)
 			game.sfx.play("ding")
+
+
+## The TV is on while somebody sits on the sofa.
+func _flicker() -> void:
+	var on := game.stations.any(func(s: Station) -> bool: return s.kind == "sofa" and s.user)
+	var hue := 0.58 + sin(floorf(game.clock * 1.4) * 2.3) * 0.14
+	var tint := Color.from_hsv(hue, 0.65, 0.75)
+	var screen: StandardMaterial3D = _light.material_override
+	screen.albedo_color = tint if on else Color("2c2433")
+	screen.emission = tint
+	screen.emission_enabled = on
+	screen.emission_energy_multiplier = 0.7
 
 
 ## How far the rocking chair, and whoever sits in it, leans right now.
@@ -107,6 +139,24 @@ func offer(p: Parent) -> Offer:
 			return _baby_spot(p)
 		"rocker", "bed", "sofa":
 			return _seat(p)
+		"toilet", "tub":
+			if p.held == Items.BABY:
+				return Offer.no("Not with the baby!")
+			if p.held != Items.NONE:
+				return Offer.no("Hands full")
+			if kind == "tub":
+				return Offer.yes("Take a bath", p.rest_at.bind(self))
+			if timer > 0.0:
+				return Offer.no("Still refilling")
+			return Offer.yes("Use the toilet", p.rest_at.bind(self))
+		"basin":
+			if p.held == Items.BABY:
+				return Offer.no("Not with the baby!")
+			if p.held != Items.NONE:
+				return Offer.no("Hands full")
+			if p.fresh > 0.0:
+				return Offer.no("Already fresh")
+			return Offer.yes("Wash your face", p.freshen.bind(Parent.FACE_FRESH), 1.5)
 		"rack":
 			return _rack(p)
 		"formula":
@@ -327,6 +377,11 @@ func loose() -> int:
 ## The side it faces, where a cat climbs up and pushes things off.
 func edge() -> Vector2i:
 	return _front
+
+
+## The floor in front of it.
+func front_cell() -> Vector2i:
+	return _cell + _front
 
 
 func _loose_node() -> Node3D:

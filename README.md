@@ -10,6 +10,7 @@ Made with Godot 4.8. The models and sounds are generated in code, so there are n
 - **Names and looks:** rename the parents and the cats under Our family on the title screen, and press Change look to dress each one. The game remembers them.
 - **Players:** two on this screen, on your own switching between both parents, or two online. Each is a button on the title screen.
 - **Feeding:** formula takes a few steps in the kitchen and anyone can do it. Breastfeeding needs no bottles, but a parent who can breastfeed has to carry the baby to a seat (rocking chair, sofa or bed) and stay there for 10 seconds. Both leaves the two open: make a bottle or sit down to breastfeed, whichever suits the moment. Who can breastfeed is up to you: switch it on or off for each parent under Our family.
+- **Playing on your own** slows the night down: chores and cat trouble come 35% slower and the star goals are lower. For a solo parent they come 20% slower.
 - **Solo parent is the hard mode:** nobody to hug or take over, stress climbs 25% faster, the star goals stay those of two parents, and the second burnout ends the night.
 
 ## Play
@@ -53,8 +54,9 @@ Each card on the to-do list shows its next step in bold, and everything on a tim
 - **Late chores** cost points and stay on the list. The baby starts crying when a baby chore is running out.
 - **Cat fights** stress everyone. Leave one too long and something breaks, which also wakes the baby.
 - **Cats climb** onto the kitchen counters, the bottle rack and warmer, and the formula, cat food and diaper shelves, and push things off. A tag with the cat's name shows how long you have; press Use there to shoo it, even with full hands. Fallen bottles and laundry have to be washed again, and cat food and formula spill into a mess. Sweep it up and empty the dustpan in a bin. Counters with nothing on them are safe.
-- **Cats nap** on the sofa now and then. Nothing gets pushed and nobody fights while one sleeps. Use wakes it if you want the seat.
-- **Stress** always climbs, faster with crying, fights and late chores. Nap (bed), sit (sofa, rocking chair), or hug with empty hands. Crying and fights halve the rest you get, unless you are holding the baby.
+- **Cats nap** on the sofa or the bed now and then. Nothing gets pushed and nobody fights while one sleeps. Use wakes it if you want the spot.
+- **Stress** always climbs, faster with crying, fights and late chores. Nap (bed), sit (sofa, rocking chair), use the bathroom, or hug with empty hands. Crying and fights halve the rest you get, unless you are holding the baby.
+- **The bathroom** is off the bedroom, and no noise gets in. A bath (6 seconds) calms you down and leaves you fresh for 40 seconds, the washbasin for 15: while fresh, stress climbs half as fast. The toilet is the quickest way to calm down, then takes 40 seconds to refill.
 - **Burning out** knocks a parent out for 7 seconds and costs 40 points. The other parent can take the baby from them. Both out at once ends the night.
 
 ## Changing things

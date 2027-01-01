@@ -148,7 +148,9 @@ func _draw_parent(p: Parent) -> void:
 			_bar(_at(pos, 0.9) + Vector2(0, 20), 60, p.recovery(), p.color)
 		Parent.State.RESTING:
 			if p.asleep():
-				_draw_snores(_at(pos, 1.3))
+				# Over the head, which is towards the headboard in bed.
+				var head := Vector3(p.seat.edge().x, 0, p.seat.edge().y) * -0.4 if p.seat.kind == "bed" else Vector3.ZERO
+				_draw_snores(_at(pos + head, 1.0 if p.seat.kind == "bed" else 1.3))
 			else:
 				_bar(_at(pos, 1.95), 60, p.care_progress(), p.color)
 		Parent.State.FREE:
@@ -292,11 +294,13 @@ func _draw_card(p: Parent) -> void:
 	if p.state == Parent.State.BURNED_OUT:
 		mood = tr("Burned out")
 	elif p.state == Parent.State.RESTING:
-		mood = tr({"feed": "Breastfeeding", "burp": "Burping", "cuddle": "Rocking"}.get(p.care, "Resting"), "mood")
+		mood = tr({"feed": "Breastfeeding", "burp": "Burping", "cuddle": "Rocking", "tub": "In the bath", "toilet": "Do not disturb"}.get(p.care, "Resting"), "mood")
 	elif p.stress > Parent.FRAZZLED:
 		mood = tr("Needs a rest!")
 	elif p.stress > 45.0:
 		mood = tr("Getting stressed")
+	elif p.fresh > 0.0:
+		mood = tr("Fresh")
 	var room := wide - 14 - _width(mood, 14) - 60 - 8
 	var name_size := mini(17, int(17 * room / _width(p.pname, 17, _bold)))
 	_text(rect.position + Vector2(60, 24), p.pname, name_size, PAPER, false, _bold)

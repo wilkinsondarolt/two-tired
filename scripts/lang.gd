@@ -173,6 +173,7 @@ const PT := {
 	"Fine, really": "Tudo bem, juro",
 	"Needs a rest!": "Precisa descansar!",
 	"Getting stressed": "Estresse subindo",
+	"Fresh": "De cara nova",
 	# What you can do
 	"Not hungry yet": "Ainda sem fome",
 	"Too cold, warm it up": "Fria demais, aqueça",
@@ -216,6 +217,11 @@ const PT := {
 	"Rock the baby": "Ninar o bebê",
 	"Take a nap": "Cochilar",
 	"Sit down": "Sentar",
+	"Take a bath": "Tomar banho",
+	"Use the toilet": "Usar o banheiro",
+	"Still refilling": "Ainda enchendo",
+	"Wash your face": "Lavar o rosto",
+	"Already fresh": "Rosto já lavado",
 	"Take a bottle": "Pegar uma mamadeira",
 	"No clean bottles": "Nenhuma mamadeira limpa",
 	"Not on the counter!": "No balcão, não!",
@@ -237,6 +243,8 @@ const PT := {
 	"Clean!": "Limpinho!",
 	"We've got this": "A gente consegue",
 	"Burned out!": "Pifou!",
+	"Refreshed!": "Novo em folha!",
+	"Much better!": "Que alívio!",
 }
 
 ## The line on a parent's card, where "Breastfeeding" is something going on.
@@ -245,6 +253,8 @@ const PT_MOODS := {
 	"Burping": "Fazendo arrotar",
 	"Rocking": "Ninando",
 	"Resting": "Descansando",
+	"In the bath": "No banho",
+	"Do not disturb": "Não perturbe",
 }
 
 

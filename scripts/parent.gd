@@ -15,6 +15,10 @@ const HUG_RELIEF := 12.0
 const ROCK_TIME := 5.0
 const NURSE_TIME := 10.0
 const NURSE_RELIEF := 2.0
+## Fresh from the bathroom, stress climbs at this rate for a while.
+const FRESH_RATE := 0.5
+const FACE_FRESH := 15.0
+const BATH_FRESH := 40.0
 
 var game: Game
 var index := 0
@@ -38,13 +42,16 @@ var moves := 0
 var state := State.FREE
 var held := Items.NONE
 var stress := 10.0
+## Seconds left of feeling fresh.
+var fresh := 0.0
 var target: Node3D
 var target_offer: Offer
 var work_left := 0.0
 var work_total := 0.0
 var work_text := ""
 var seat: Station
-## Time spent on the current seated baby care ("feed", "burp" or "cuddle").
+## Time spent on what the seat is for: baby care ("feed", "burp" or "cuddle")
+## or the bathroom ("tub" or "toilet").
 var care := ""
 var care_time := 0.0
 var stats := {"chores": 0, "fights": 0, "burnouts": 0}
@@ -141,6 +148,7 @@ func _physics_process(delta: float) -> void:
 	if not game.running:
 		return
 	_dash_wait = maxf(0.0, _dash_wait - delta)
+	fresh = maxf(0.0, fresh - delta)
 	if game.puppet:
 		_mirror(delta)
 		return
@@ -342,8 +350,30 @@ func _rest(delta: float) -> void:
 		if not care and seat.kind != "rocker":
 			_get_up()
 			return
+	elif Station.VISIT.has(seat.kind):
+		care = seat.kind
+		care_time += delta
+		if care_time >= _care_total():
+			_finish_visit()
+			return
 	if _wants_to_leave() or (tap_interact and _busy_time > 0.2):
 		_get_up()
+
+
+func _finish_visit() -> void:
+	if care == "tub":
+		freshen(BATH_FRESH)
+	else:
+		seat.timer = Station.REFILL_TIME
+		game.sfx.play("place")
+		game.hud.popup(global_position, "Much better!", Hud.GREEN)
+	_get_up()
+
+
+func freshen(time: float) -> void:
+	fresh = time
+	game.sfx.play("hug")
+	game.hud.popup(global_position, "Refreshed!", Hud.GREEN)
 
 
 func _care_for_baby(delta: float) -> void:
@@ -369,10 +399,10 @@ func _care_for_baby(delta: float) -> void:
 
 
 func _care_total() -> float:
-	return {"feed": NURSE_TIME, "burp": Baby.BURP_TIME}.get(care, ROCK_TIME)
+	return Station.VISIT.get(care, {"feed": NURSE_TIME, "burp": Baby.BURP_TIME}.get(care, ROCK_TIME))
 
 
-## 0..1 while nursing, burping or rocking the baby, or -1.
+## 0..1 while nursing, burping or rocking the baby or in the bathroom, or -1.
 func care_progress() -> float:
 	return care_time / _care_total() if state == State.RESTING and care else -1.0
 
@@ -381,7 +411,7 @@ func burping() -> bool:
 	return held == Items.BABY and (care == "burp" and state == State.RESTING or state == State.WORKING and game.chores.active("burp"))
 
 
-## Resting, unless the baby is being nursed, burped or rocked.
+## Resting, with nothing else going on in that seat.
 func asleep() -> bool:
 	return state == State.RESTING and care_progress() < 0.0
 
@@ -398,6 +428,7 @@ func can_nurse() -> bool:
 func _get_up() -> void:
 	seat.user = null
 	seat = null
+	care = ""
 	_shape.disabled = false
 	global_position = _stand_spot
 	far_spot = _stand_spot
@@ -409,7 +440,7 @@ func _feel(delta: float) -> void:
 	var rate := game.stress_rate(self)
 	if state == State.RESTING:
 		var relief: float = NURSE_RELIEF if care == "feed" else Station.REST_RATE[seat.kind]
-		rate = -relief * (0.5 if game.noisy() and held != Items.BABY else 1.0)
+		rate = -relief * (0.5 if game.noisy() and held != Items.BABY and not Station.VISIT.has(seat.kind) else 1.0)
 	stress = clampf(stress + rate * delta, 0.0, 100.0)
 	if stress >= 100.0:
 		_burn_out()
@@ -490,13 +521,15 @@ func _animate(delta: float) -> void:
 			if seat.kind == "bed":
 				lean = -PI / 2
 				lift = 0.72
+			elif seat.kind == "tub":
+				lift = -0.25
 			else:
 				lift = 0.22
 				lean = seat.sway()
 	_model.rotation.x = lerp_angle(_model.rotation.x, lean, minf(1.0, delta * 12.0))
 	var forward := 0.0
 	if state == State.RESTING:
-		forward = 0.85 if seat.kind == "bed" else 0.12
+		forward = {"bed": 0.85, "tub": -0.4}.get(seat.kind, 0.12)
 	_model.position = _facing * forward + Vector3(0, lift, 0)
 	var shut := asleep() or state == State.BURNED_OUT
 	for eye in _eyes:

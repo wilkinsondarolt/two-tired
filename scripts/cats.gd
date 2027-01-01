@@ -29,6 +29,8 @@ var _next_nap := randf_range(FIRST_NAP.x, FIRST_NAP.y)
 
 func setup(p_game: Game) -> void:
 	game = p_game
+	_next *= game.ease_off()
+	_next_prowl *= game.ease_off()
 	for i in 2:
 		_add(i)
 
@@ -102,13 +104,13 @@ func _prowl(delta: float) -> void:
 	_list.pick_random().sneak_to(spots.pick_random())
 
 
-## Now and then one of them curls up on the sofa, and the house is calm.
+## Now and then one of them curls up on the sofa or the bed, and the house is calm.
 func _nap(delta: float) -> void:
 	_next_nap -= delta
 	if _next_nap > 0.0 or _next <= 0.0 or _prowling():
 		return
 	_next_nap = randf_range(NAP_GAP.x, NAP_GAP.y)
-	var seats := game.stations.filter(func(s: Station) -> bool: return s.kind == "sofa" and not s.user)
+	var seats := game.stations.filter(func(s: Station) -> bool: return s.kind in ["sofa", "bed"] and not s.user)
 	if seats:
 		_list.pick_random().nap_on(seats.pick_random())
 
@@ -138,7 +140,7 @@ func _start_fight() -> void:
 func break_up(p: Parent) -> void:
 	fight.queue_free()
 	fight = null
-	_next = randf_range(GAP.x, GAP.y)
+	_next = randf_range(GAP.x, GAP.y) * game.ease_off()
 	p.stats.fights += 1
 	game.add_score(10, p.global_position, "Peace!")
 	for cat in _list:

@@ -57,7 +57,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_time += delta
 	if _opened < OPENING.size():
-		if _time >= OPENING[_opened][0]:
+		if _time >= OPENING[_opened][0] * game.ease_off():
 			_bring(OPENING[_opened][1])
 			_opened += 1
 	else:
