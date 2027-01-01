@@ -4,7 +4,7 @@ extends Node
 ##   godot --headless --fixed-fps 60 --path . -- --autoplay
 ##
 ## Options: --seed=N, --solo (one bot switching parents),
-## --family=N (index in NightSetup.FAMILIES), --breastfeed, --lazy (bots never rest), --idle (bots do nothing),
+## --family=N (index in NightSetup.FAMILIES), --breastfeed, --both (bottles too), --lazy (bots never rest), --idle (bots do nothing),
 ## --shots=DIR (save a PNG every 20 s of play; needs a window).
 
 var main: Node
@@ -37,7 +37,10 @@ func _ready() -> void:
 	lazy = OS.get_cmdline_user_args().has("--lazy")
 	idle = OS.get_cmdline_user_args().has("--idle")
 	main.choice.one_player = OS.get_cmdline_user_args().has("--solo")
-	main.choice.breastfeeding = OS.get_cmdline_user_args().has("--breastfeed")
+	if OS.get_cmdline_user_args().has("--breastfeed"):
+		main.choice.feeding = NightSetup.Feeding.BREAST
+	elif OS.get_cmdline_user_args().has("--both"):
+		main.choice.feeding = NightSetup.Feeding.BOTH
 	main.play()
 	main.game.finished.connect(_report)
 
@@ -202,8 +205,9 @@ func _goal(game: Game, p: Parent) -> Node3D:
 		if s.cat:
 			options.append(s)
 	options.append_array(game.dropped.filter(func(thing: Dropped) -> bool: return thing.landed))
-	var nursing := game.night_setup.breastfeeds()
-	if nursing and chores.active("feed") and p.can_nurse() and baby.place is Station:
+	# With both ways open, a bottle is for when nobody is about to breastfeed.
+	var nursing: bool = not game.night_setup.uses_bottles() or p.can_nurse() or not alone and other.can_nurse() and other.held == Items.BABY
+	if chores.active("feed") and p.can_nurse() and baby.place is Station:
 		options.append(baby.place)
 	var warmer := game.station("warmer")
 	if warmer.item == Items.SPOILED_BOTTLE or chores.active("feed") and warmer.item == Items.WARM_BOTTLE:

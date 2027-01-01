@@ -10,6 +10,8 @@ const FAMILIES: Array = [
 	{"label": "Solo dad", "parents": ["dad"]},
 ]
 
+enum Feeding { FORMULA, BOTH, BREAST }
+
 const PARENT_NAMES: Array[String] = ["Sam", "Alex"]
 const CAT_NAMES: Array[String] = ["Mango", "Pixel"]
 const NAME_LENGTH := 10
@@ -18,7 +20,7 @@ const SAVE := "user://names.cfg"
 var family := 0
 ## One player looking after both parents, switching between them.
 var one_player := false
-var breastfeeding := false
+var feeding := Feeding.FORMULA
 ## What was typed on the title; a blank one means the usual name.
 var parent_names: Array[String] = PARENT_NAMES.duplicate()
 var cat_names: Array[String] = CAT_NAMES.duplicate()
@@ -88,4 +90,9 @@ func switches() -> bool:
 
 
 func breastfeeds() -> bool:
-	return breastfeeding and can_breastfeed()
+	return feeding != Feeding.FORMULA and can_breastfeed()
+
+
+## Formula is the way out when nobody here can breastfeed.
+func uses_bottles() -> bool:
+	return feeding != Feeding.BREAST or not can_breastfeed()

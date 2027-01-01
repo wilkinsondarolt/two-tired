@@ -62,7 +62,7 @@ Paste into the editor's HTML view.
 <h2>Make it your family</h2>
 <ul>
 <li>Play as mom and dad, two moms, two dads, or a solo parent for the hard mode</li>
-<li>Choose formula or breastfeeding, which play differently</li>
+<li>Choose formula, breastfeeding or both, which play differently</li>
 <li>Share one screen with a friend, or play alone and switch between both parents</li>
 <li>Name the parents and the cats after your own, and change how they look</li>
 </ul>

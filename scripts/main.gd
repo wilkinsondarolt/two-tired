@@ -170,8 +170,8 @@ func _show_title() -> void:
 	_name_row(box)
 	_players = _choice(box, "Players", ["Two players", "One player, switching"], int(choice.one_player),
 		func(i: int) -> void: choice.one_player = i == 1)
-	_feeding = _choice(box, "Feeding", ["Formula", "Breastfeeding"], int(choice.breastfeeding),
-		func(i: int) -> void: choice.breastfeeding = i == 1)
+	_feeding = _choice(box, "Feeding", ["Formula", "Both", "Breastfeeding"], choice.feeding,
+		func(i: int) -> void: choice.feeding = i as NightSetup.Feeding)
 	_hint = _label(box, "", 16, Hud.INK)
 	_hint.custom_minimum_size.y = 44
 	var row := HBoxContainer.new()
@@ -180,6 +180,9 @@ func _show_title() -> void:
 	var start := _button(row, "Start the night", play)
 	start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	start.grab_focus()
+	# The nearest button below some of these would be Quit.
+	for button in _feeding:
+		button.focus_neighbor_bottom = button.get_path_to(start)
 	if not OS.has_feature("web"):
 		_button(row, "Quit", get_tree().quit).custom_minimum_size.x = 100
 	_controls(box)
@@ -218,13 +221,17 @@ func _refresh_title() -> void:
 	_name_fields[1].visible = not choice.is_lone()
 	_players[0].set_pressed_no_signal(not choice.is_lone() and not choice.one_player)
 	_players[1].set_pressed_no_signal(choice.switches())
-	_feeding[0].set_pressed_no_signal(not choice.breastfeeds())
-	_feeding[1].set_pressed_no_signal(choice.breastfeeds())
-	_feeding[1].disabled = not choice.can_breastfeed()
+	var feeding := choice.feeding if choice.can_breastfeed() else NightSetup.Feeding.FORMULA
+	for i in _feeding.size():
+		_feeding[i].set_pressed_no_signal(i == feeding)
+		_feeding[i].disabled = i != NightSetup.Feeding.FORMULA and not choice.can_breastfeed()
 	var hint := "Formula: a few steps in the kitchen, and anyone can do it."
 	if choice.breastfeeds():
 		var who := range(choice.parents().size()).filter(choice.nurses).map(choice.parent_name)
-		hint = "Breastfeeding: no bottles, but %s has to sit down with the baby." % " or ".join(who)
+		hint = "Breastfeeding: no bottles, but %s has to sit down with the baby."
+		if choice.uses_bottles():
+			hint = "Both: anyone can make a bottle, or %s can sit down and breastfeed."
+		hint = hint % " or ".join(who)
 	elif not choice.can_breastfeed():
 		hint += " For breastfeeding, pick who can under Customize."
 	var family := "Rest, hug, and don't both burn out at once."

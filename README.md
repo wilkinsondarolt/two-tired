@@ -9,7 +9,7 @@ Made with Godot 4.8. The models and sounds are generated in code, so there are n
 - **Family:** mom and dad, two moms, two dads, solo mom or solo dad.
 - **Names and looks:** rename the parents and the cats on the title screen, and change how they look under Customize. The game remembers them.
 - **Players:** two, or one player switching between both parents.
-- **Feeding:** formula takes a few steps in the kitchen and anyone can do it. Breastfeeding needs no bottles, but a parent who can breastfeed has to carry the baby to a seat (rocking chair, sofa or bed) and stay there for 10 seconds. Who can is up to you: set it for each parent under Customize.
+- **Feeding:** formula takes a few steps in the kitchen and anyone can do it. Breastfeeding needs no bottles, but a parent who can breastfeed has to carry the baby to a seat (rocking chair, sofa or bed) and stay there for 10 seconds. Both leaves the two open: make a bottle or sit down to breastfeed, whichever suits the moment. Who can breastfeed is up to you: set it for each parent under Customize.
 - **Solo parent is the hard mode:** nobody to hug or take over, stress climbs 25% faster, the star goals stay those of two parents, and the second burnout ends the night.
 
 ## Play
@@ -78,4 +78,4 @@ For itch.io, zip the contents of `build/web` (with `index.html` at the top of th
     godot --headless --fixed-fps 60 --path . -- --controls_test
     godot --headless --fixed-fps 60 --path . -- --autoplay --seed=1
 
-The first sends key and gamepad presses and checks the result; `--only=looks,tracking` runs just those parts. The second has bots play a full night and prints the score; add `--family=N`, `--breastfeed`, `--solo` (one player, switching), `--lazy` (never rest) or `--idle` to compare balance.
+The first sends key and gamepad presses and checks the result; `--only=looks,tracking` runs just those parts. The second has bots play a full night and prints the score; add `--family=N`, `--breastfeed`, `--both`, `--solo` (one player, switching), `--lazy` (never rest) or `--idle` to compare balance.

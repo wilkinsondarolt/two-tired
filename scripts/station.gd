@@ -83,7 +83,7 @@ func offer(p: Parent) -> Offer:
 		return Offer.no("Taken")
 	if cat:
 		return Offer.yes("Shoo the cat", cat.shoo.bind(p))
-	if game.night_setup.breastfeeds() and kind in ["rack", "formula", "warmer", "sink"]:
+	if not game.night_setup.uses_bottles() and kind in ["rack", "formula", "warmer", "sink"]:
 		return null
 	match kind:
 		"crib", "table":
@@ -266,7 +266,7 @@ func loose() -> int:
 		"counter", "warmer":
 			return item
 		"rack":
-			return Items.BOTTLE if stock > 0 and not game.night_setup.breastfeeds() else Items.NONE
+			return Items.BOTTLE if stock > 0 and game.night_setup.uses_bottles() else Items.NONE
 		"diapers":
 			return Items.DIAPER
 		"cat_food":

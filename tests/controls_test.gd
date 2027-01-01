@@ -98,6 +98,7 @@ func _run() -> void:
 	await _baby_sleeps()
 	await _solo()
 	await _breastfeeding()
+	await _both_ways()
 	_any_parent_nurses()
 	await _tracking()
 	await _lone_parent()
@@ -385,7 +386,7 @@ func _solo() -> void:
 
 func _breastfeeding() -> void:
 	main.choice.one_player = false
-	main.choice.breastfeeding = true
+	main.choice.feeding = NightSetup.Feeding.BREAST
 	main.play()
 	var game: Game = main.game
 	var mom: Parent = game.parents[0]
@@ -410,6 +411,48 @@ func _breastfeeding() -> void:
 	await _shoot("nursing")
 	await _wait(Parent.NURSE_TIME)
 	_check("and the baby is fed", not game.chores.active("feed") and game.score > 0)
+
+
+func _both_ways() -> void:
+	main.choice = NightSetup.new()
+	main._to_title()
+	await _wait(0.2)
+	main._feeding[1].pressed.emit()
+	_check("the title offers both ways to feed", main.choice.feeding == NightSetup.Feeding.BOTH and "make a bottle" in main._hint.text)
+	await _shoot("title_both")
+	main.play()
+	var game: Game = main.game
+	game.cats._next_prowl = INF
+	game.chores._opened = Chores.OPENING.size()
+	game.chores._next = INF
+	var mom: Parent = game.parents[0]
+	var dad: Parent = game.parents[1]
+	game.chores.add("feed")
+	_check("the card says either will do", game.chores.info("feed").steps == Chores.EITHER_STEPS)
+	await _wait(0.2)
+	await _shoot("both_card")
+	_check("dad can take a bottle", game.station("rack").offer(dad).ok)
+	dad.hold(Items.COLD_BOTTLE)
+	_check("then the card tracks the bottle", game.chores.info("feed").steps == Chores.TYPES.feed.steps and game.chores.step("feed") == 2)
+	game.baby.move_to(mom)
+	_check("mom can breastfeed meanwhile", game.station("sofa").offer(mom).text == "Breastfeed")
+	_stand(mom, game.station("rocker"), Vector3(1, 0, 0))
+	await _wait(0.1)
+	await _press(KEY_E)
+	await _wait(1.0)
+	_check("and sits down to do it", mom.care == "feed")
+	dad.hold(Items.WARM_BOTTLE)
+	mom.offer(dad).act.call()
+	_check("dad's bottle can finish the feed", not game.chores.active("feed") and dad.held == Items.DIRTY_BOTTLE and game.chores.done == 1)
+	await _wait(0.2)
+	_check("which ends the breastfeeding", mom.care == "")
+	game.chores.add("feed")
+	await _wait(Parent.NURSE_TIME + 0.5)
+	_check("the next one can be all mom's", not game.chores.active("feed") and game.chores.done == 2)
+	_check("and the bottle still gets washed", game.station("sink").offer(dad).ok)
+	main.choice.family = 4
+	_check("without anyone to breastfeed, both means formula", not main.choice.breastfeeds() and main.choice.uses_bottles())
+	main.choice = NightSetup.new()
 
 
 func _tracking() -> void:
@@ -454,7 +497,7 @@ func _tracking() -> void:
 func _any_parent_nurses() -> void:
 	main.choice = NightSetup.new()
 	main.choice.family = 2
-	main.choice.breastfeeding = true
+	main.choice.feeding = NightSetup.Feeding.BREAST
 	_check("two dads start with formula", not main.choice.breastfeeds())
 	main.choice.parent_looks[1] = {"nurses": 1} as Dictionary
 	main.play()
@@ -465,7 +508,7 @@ func _any_parent_nurses() -> void:
 	game.baby.move_to(game.parents[1])
 	_check("a dad who can breastfeeds", game.station("sofa").offer(game.parents[1]).text == "Breastfeed")
 	main.choice = NightSetup.new()
-	main.choice.breastfeeding = true
+	main.choice.feeding = NightSetup.Feeding.BREAST
 	main.choice.parent_looks[0] = {"nurses": 0} as Dictionary
 	_check("and a mom can choose not to", not main.choice.breastfeeds())
 	main.choice = NightSetup.new()
@@ -506,11 +549,11 @@ func _title_choices() -> void:
 	for i in 5:
 		await _press(KEY_RIGHT)
 	await _press(KEY_ENTER)
-	_check("and Enter picks from it", main.choice.family == 4 and main._feeding[1].disabled)
+	_check("and Enter picks from it", main.choice.family == 4 and main._feeding[1].disabled and main._feeding[2].disabled and main._feeding[0].button_pressed)
 	await _shoot("title_solo")
 	main.choice = NightSetup.new()
 	main.choice.family = 1
-	main.choice.breastfeeding = true
+	main.choice.feeding = NightSetup.Feeding.BREAST
 	main._show_title()
 	await _wait(0.2)
 	await _shoot("title_moms")
@@ -530,6 +573,11 @@ func _gamepads() -> void:
 	var focused := get_viewport().gui_get_focus_owner() as Button
 	_check("the d-pad moves through the menu", focused and focused.text != "Start the night")
 	await _button(7, JOY_BUTTON_DPAD_DOWN)
+	for button: Button in main._feeding:
+		button.grab_focus()
+		await _button(7, JOY_BUTTON_DPAD_DOWN)
+		focused = get_viewport().gui_get_focus_owner() as Button
+		_check("down from %s is Start, not Quit" % button.text, focused and focused.text == "Start the night")
 
 	await _button(7, JOY_BUTTON_A)
 	var game: Game = main.game

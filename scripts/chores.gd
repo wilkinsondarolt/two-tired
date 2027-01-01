@@ -16,8 +16,10 @@ const TYPES := {
 	"cats": {"title": "Feed the cats", "steps": "Cat food > Bowl", "icon": Items.CAT_FOOD, "time": 40.0, "points": 10, "baby": false},
 	"litter": {"title": "Scoop the litter", "steps": "Both litter boxes > Bin", "icon": Items.LITTER, "time": 50.0, "points": 20, "baby": false},
 }
-## Replaces "feed" when the family breastfeeds.
+## Replaces "feed" when the family only breastfeeds.
 const NURSING := {"title": "Breastfeed", "steps": "Take the baby to any seat", "icon": Items.MILK, "time": 42.0, "points": 30, "baby": true}
+## What "feed" says when the family does both and no bottle is under way yet.
+const EITHER_STEPS := "Bottle, or take the baby to a seat"
 ## The night opens with a fixed order, so every chore is met once.
 const OPENING: Array = [[1.5, "feed"], [13.0, "cats"], [22.0, "laundry"], [38.0, "diaper"], [52.0, "cuddle"], [64.0, "litter"]]
 const LATE_PENALTY := 10
@@ -34,7 +36,10 @@ var _last := ""
 
 func info(type: String) -> Dictionary:
 	if type == "feed" and game.night_setup.breastfeeds():
-		return NURSING
+		if not game.night_setup.uses_bottles():
+			return NURSING
+		if step("feed") == 0:
+			return TYPES.feed.merged({"steps": EITHER_STEPS}, true)
 	return TYPES[type]
 
 
@@ -89,7 +94,7 @@ func add(type: String) -> void:
 func step(type: String) -> int:
 	match type:
 		"feed":
-			if game.night_setup.breastfeeds():
+			if not game.night_setup.uses_bottles():
 				return 0
 			if game.around(Items.WARM_BOTTLE):
 				return 3
