@@ -10,12 +10,12 @@
 - **Release status:** Released
 - **Pricing:** $0 or donate, default suggested amount
 - **Upload:** `build/two-tired-web.zip`, ticked as "This file will be played in the browser". The Windows, macOS and Linux zips are optional downloads.
-- **Embed:** Embed in page, manual size 960 × 540, with only the fullscreen button ticked. The game asks for fullscreen itself when the night starts, so "Click to launch in fullscreen" isn't needed; the button is the way back in after Esc leaves it. Tick "Mobile friendly" with landscape orientation: phones get touch controls.
+- **Embed:** Embed in page, manual size 960 × 540, with the fullscreen button unticked: it covers the corner of the game, which has a Full screen button of its own in the menu and on the pause screen. The game also asks for fullscreen itself when the night starts, so "Click to launch in fullscreen" isn't needed. Tick "Mobile friendly" with landscape orientation: phones get touch controls.
 - **Genre:** Action
 - **Tags:** Co-op, Cats, Funny, Casual, 3D, Cute, Family
 - **App store links, custom noun:** blank
 - **Community:** Comments
-- **Visibility:** Draft, then Public after a test night on the draft page (sound, gamepad, fullscreen button)
+- **Visibility:** Draft, then Public after a test night on the draft page (sound, gamepad, full screen)
 
 Metadata tab, after saving:
 
@@ -63,7 +63,7 @@ Paste into the editor's HTML view.
 <ul>
 <li><strong>Two on this screen:</strong> share the keyboard or use gamepads</li>
 <li><strong>On my own:</strong> switch between both parents</li>
-<li><strong>Online:</strong> one of you makes a room, the other joins with its code. Browser, phone and desktop can play together</li>
+<li><strong>Online:</strong> one of you makes a room, the other joins with its code and picks their own look. Browser, phone and desktop can play together</li>
 </ul>
 
 <h2>Make it your family</h2>

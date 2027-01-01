@@ -28,9 +28,9 @@ Or open the folder in Godot and press F5.
 - **Two players:** one gamepad plays Alex; with two, each parent gets one. Press Y on the title screen to swap who they play.
 - **Solo parent:** every key set and gamepad drives the one parent.
 - **On your own:** Tab (Y or LB on a gamepad) switches parent. The one you leave keeps working or resting.
-- **Online:** one player makes a room and the other joins with its five-digit code, from any mix of browser, phone and desktop. The one with the room picks the family and plays the first parent. Every key set and gamepad drives your own parent. If the other player drops out you get both parents, and they can come back with the same code.
+- **Online:** one player makes a room and the other joins with its five-digit code, from any mix of browser, phone and desktop. The one with the room picks the family and plays the first parent; the other can change their own look while they wait. Every key set and gamepad drives your own parent. If the other player drops out you get both parents, and they can come back with the same code.
 - **Touch:** phones get a thumb stick and buttons for Use, Dash, Switch and pause. Turn them on or off with the Touch button on the title screen. Hold the phone sideways.
-- Esc (Start on a gamepad) pauses, M mutes, F11 switches between full screen and a window.
+- Esc (Start on a gamepad) pauses, M mutes, F11 switches between full screen and a window. In a browser, use the Full screen button in the menu or on the pause screen.
 
 Tap Use once to start a longer job. It carries on by itself until you move.
 

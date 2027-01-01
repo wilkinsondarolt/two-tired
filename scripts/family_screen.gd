@@ -105,20 +105,7 @@ func _card(i: int, is_cat: bool) -> void:
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.add_theme_constant_override("separation", 8)
 	_people.add_child(card)
-	var button: Button = _main._button(card, "", _main._show_look.bind(i, is_cat))
-	button.custom_minimum_size.y = 136 if Touch.on else 190
-	var inside := VBoxContainer.new()
-	inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inside.add_theme_constant_override("separation", 0)
-	button.add_child(inside)
-	inside.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
-	var portrait := Portrait.new()
-	inside.add_child(portrait)
-	portrait.setup(is_cat, 90)
-	portrait.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	portrait.wear(_choice.cat_look(i) if is_cat else _choice.parent_look(i))
-	_main._label(inside, "Change look", 15, Color("6b5f76")).mouse_filter = Control.MOUSE_FILTER_IGNORE
-	look_buttons.append(button)
+	look_buttons.append(_main._look_button(card, _choice, i, is_cat, _main._show_look.bind(i, is_cat)))
 	var color: Color = Looks.FURS[_choice.cat_look(i).fur] if is_cat else Looks.SHIRTS[_choice.parent_look(i).shirt]
 	_name_field(card, _choice.cat_names if is_cat else _choice.parent_names, i, (NightSetup.CAT_NAMES if is_cat else NightSetup.PARENT_NAMES)[i], color)
 
@@ -149,6 +136,15 @@ func _name_field(card: Container, names: Array[String], i: int, usual: String, c
 	field.text_changed.connect(func(text: String) -> void:
 		names[i] = text
 		refresh())
+	# A click picks the whole name, like arriving by keyboard does.
+	field.focus_entered.connect(func() -> void:
+		field.remove_meta("typed")
+		field.set_meta("fresh", true))
+	field.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and not event.pressed and field.has_meta("fresh"):
+			field.remove_meta("fresh")
+			field.select_all.call_deferred())
+	field.text_submitted.connect(func(_text: String) -> void: field.set_meta("typed", true))
 	card.add_child(field)
 	name_fields.append(field)
 

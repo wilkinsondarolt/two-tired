@@ -37,6 +37,10 @@ var _beat := 0
 var _silence := 0.0
 var _testing := false
 var _asked_fullscreen := false
+## How the guest dressed the second parent, when they did.
+var _guest_look := {}
+## On the guest's side: the family they are playing in.
+var _host_family: NightSetup
 
 
 func _ready() -> void:
@@ -116,6 +120,13 @@ func _refresh_pads() -> void:
 		_pads_label.text = "Gamepads: %s and %s. Press Y to swap." % [choice.parent_name(first), choice.parent_name(1 - first)]
 
 
+## A drifting stick must not walk away from a name being typed.
+func _input(event: InputEvent) -> void:
+	var field := get_viewport().gui_get_focus_owner() as LineEdit
+	if event is InputEventJoypadMotion and field and field.is_editing():
+		get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	var field := get_viewport().gui_get_focus_owner() as LineEdit
 	if field and _family and _name_keys(field, event):
@@ -145,7 +156,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("mute"):
 		sfx.toggle_mute()
 	elif event.is_action_pressed("fullscreen"):
-		_set_fullscreen(not _is_fullscreen())
+		toggle_fullscreen()
 	elif event.is_action_pressed("pause") or event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START:
 		if _back:
 			# P pauses a night, but on a page it is only a letter.
@@ -157,15 +168,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			_pause()
 
 
-## A name that is picked but not being edited: typing starts over on it.
+## A name that is picked but not being edited: typing starts over on it, or
+## carries on if Enter was only just pressed.
 func _name_keys(field: LineEdit, event: InputEvent) -> bool:
 	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A:
 		_family.next_name(field)
 		return true
-	if event is InputEventKey and event.pressed and event.unicode > 32:
+	if event is InputEventKey and event.pressed and (event.unicode > 32 or event.keycode == KEY_BACKSPACE or event.unicode == 32 and field.has_meta("typed")):
+		var kept := field.text if field.has_meta("typed") else ""
 		field.edit()
-		field.text = char(event.unicode)
-		field.caret_column = 1
+		field.text = (kept.left(-1) if event.keycode == KEY_BACKSPACE else kept + char(event.unicode)).left(field.max_length)
+		field.caret_column = field.text.length()
 		field.text_changed.emit(field.text)
 		return true
 	return false
@@ -185,6 +198,16 @@ func _is_fullscreen() -> bool:
 	return DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
 
 
+## In a browser there is no window button for it, and phones do it by themselves.
+func offers_fullscreen() -> bool:
+	return OS.has_feature("web") and not Touch.on
+
+
+func toggle_fullscreen() -> void:
+	_asked_fullscreen = true
+	_set_fullscreen(not _is_fullscreen())
+
+
 func _set_fullscreen(on: bool) -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
 
@@ -198,11 +221,29 @@ func play() -> void:
 	if not _testing:
 		choice.save_family()
 	_resume()
-	_new_game()
+	_new_game(_tonight())
 	Controls.start_night()
 	if choice.plays_online() and online.together:
 		_host_night()
 	game.start()
+
+
+## The family, with the second parent as the guest dressed them.
+func _tonight() -> NightSetup:
+	if not (choice.plays_online() and online.together and _guest_look):
+		return choice
+	var night := NightSetup.unpacked(choice.packed())
+	night.parent_looks[1] = _guest_look.duplicate()
+	# Who can breastfeed stays with the family.
+	night.parent_looks[1].nurses = choice.parent_look(1).nurses
+	return night
+
+
+func _take_look(look: Dictionary) -> void:
+	_guest_look = Looks.cleaned(look, false)
+	var mine: int = choice.parent_look(0).shirt
+	if _guest_look.get("shirt", choice.parent_look(1).shirt) == mine:
+		_guest_look.shirt = (mine + 1) % Looks.SHIRTS.size()
 
 
 func _host_night() -> void:
@@ -212,10 +253,11 @@ func _host_night() -> void:
 	game.finished.connect(func(result: Dictionary) -> void:
 		online.tell("over", [result, game.parents.map(func(p: Parent) -> Dictionary: return p.stats)]))
 	_silence = 0.0
-	online.tell("start", choice.packed())
+	online.tell("start", game.night_setup.packed())
 
 
 func _join_night(night: NightSetup) -> void:
+	_host_family = night
 	_resume()
 	_new_game(night)
 	Controls.start_night()
@@ -248,6 +290,12 @@ func _far_name() -> String:
 func _on_told(kind: String, data: Variant) -> void:
 	_silence = 0.0
 	match kind:
+		"family" when not online.hosting and data is Dictionary:
+			_host_family = NightSetup.unpacked(data)
+			if _lobby == "wait":
+				_show_wait()
+		"look" when online.hosting and data is Dictionary:
+			_take_look(data)
 		"start" when not online.hosting and data is Dictionary:
 			_join_night(NightSetup.unpacked(data))
 		"moment" when game.puppet and game.running and data is Array:
@@ -289,11 +337,12 @@ func _on_partner_joined() -> void:
 		game.seat_online(0, false)
 		game.parents[1].moves += 1
 		_mirror.forget()
-		online.tell("start", choice.packed())
+		online.tell("start", game.night_setup.packed())
 		if _paused:
 			online.tell("pause")
 			_pause("%s is back" % _far_name(), false)
 	elif _lobby:
+		online.tell("family", choice.packed())
 		_show_room()
 
 
@@ -304,6 +353,7 @@ func _on_partner_left() -> void:
 		game.hud.notice = ""
 		_pause("%s left" % who, false, "They can come back with code %s.\nUntil then you have both parents." % online.code)
 	elif _lobby:
+		_guest_look = {}
 		_show_room()
 
 
@@ -329,6 +379,8 @@ func _pause(title := "Paused", tell := true, line := "The baby isn't.") -> void:
 	_button(box, "Keep going", _keep_going, true).grab_focus()
 	if not game.puppet:
 		_button(box, "Start the night over", play)
+	if offers_fullscreen():
+		_button(box, "Full screen", toggle_fullscreen)
 	_button(box, "Back to title", _to_title)
 	_controls(box)
 
@@ -403,20 +455,49 @@ func _leave_family() -> void:
 
 
 func _show_look(who: int, is_cat: bool) -> void:
-	var box := _open(choice.cat_name(who) if is_cat else choice.parent_name(who), 900, 18)
+	_dress(choice, who, is_cat, func() -> void:
+		_show_family()
+		_family.look_buttons[who + (choice.parents().size() if is_cat else 0)].grab_focus())
+
+
+## The guest dresses the parent they play. The host hears about every change,
+## so the night can start at any time.
+func _show_my_look() -> void:
+	_dress(_host_family, 1, false, _show_wait)
+	_lobby = "wait"
+	_look.changed.connect(func() -> void: online.tell("look", _host_family.parent_look(1)))
+
+
+func _dress(night: NightSetup, who: int, is_cat: bool, done: Callable) -> void:
+	var box := _open(night.cat_name(who) if is_cat else night.parent_name(who), 900, 18)
 	_look = LookScreen.new()
 	box.add_child(_look)
-	_look.setup(self, choice, who, is_cat)
+	_look.setup(self, night, who, is_cat)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	box.add_child(row)
-	var done := func() -> void:
-		_show_family()
-		_family.look_buttons[who + (choice.parents().size() if is_cat else 0)].grab_focus()
 	for entry: Array in [["Done", done], ["Surprise me", _look.surprise], ["Usual look", _look.usual]]:
 		_button(row, entry[0], entry[1], entry[0] == "Done").size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_look.focus_first()
 	_back = done
+
+
+## Somebody's portrait, to press for another look.
+func _look_button(box: Container, night: NightSetup, who: int, is_cat: bool, action: Callable) -> Button:
+	var button := _button(box, "", action)
+	button.custom_minimum_size.y = 136 if Touch.on else 190
+	var inside := VBoxContainer.new()
+	inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inside.add_theme_constant_override("separation", 0)
+	button.add_child(inside)
+	inside.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
+	var portrait := Portrait.new()
+	inside.add_child(portrait)
+	portrait.setup(is_cat, 90)
+	portrait.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	portrait.wear(night.cat_look(who) if is_cat else night.parent_look(who))
+	_label(inside, "Change look", 15, Color("6b5f76")).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return button
 
 
 func _show_help() -> void:
@@ -438,6 +519,7 @@ func _show_online(problem := "") -> void:
 	if problem:
 		_say(box, problem, 17, Hud.RED)
 	_button(box, "Make a room", func() -> void:
+		_guest_look = {}
 		online.host()
 		_show_room(), true).grab_focus()
 	_button(box, "Join a room", _show_join)
@@ -488,6 +570,7 @@ func _type(digit: String) -> void:
 	_typed = _typed + digit if digit else _typed.left(-1)
 	_code_label.text = " ".join((_typed + "-----").left(Online.CODE_LENGTH).split(""))
 	if _typed.length() == Online.CODE_LENGTH:
+		_host_family = null
 		online.join(_typed)
 		_show_wait()
 
@@ -497,8 +580,14 @@ func _show_wait() -> void:
 	_lobby = "wait"
 	_back = _show_online
 	if online.together:
-		_say(box, "You play the second parent. The night starts when the other player is ready.", 18, Hud.MUTED)
-	_button(box, "Leave", _show_online).grab_focus()
+		var who := "the second parent" if not _host_family else _host_family.parent_name(1)
+		_say(box, "You play %s. The night starts when the other player is ready." % who, 18, Hud.MUTED)
+	var first: Button
+	# An older game on the other side doesn't say who the family is.
+	if online.together and _host_family:
+		first = _look_button(box, _host_family, 1, false, _show_my_look)
+	var leave := _button(box, "Leave", _show_online)
+	(first if first else leave).grab_focus()
 
 
 func _refresh_key_owners() -> void:
@@ -542,6 +631,7 @@ func _show_results(result: Dictionary) -> void:
 	if is_instance_valid(box) and not box.is_queued_for_deletion() and not game.running:
 		if game.puppet:
 			_label(box, "%s can start another night." % _far_name(), 17, Hud.MUTED)
+			_button(box, "Change look", _show_my_look)
 		else:
 			_button(box, "Play again", play, true).grab_focus()
 		_button(box, "Back to title", _to_title)

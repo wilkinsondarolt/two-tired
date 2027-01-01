@@ -3,6 +3,8 @@ extends HBoxContainer
 ## Dresses up one parent or cat: the model on the left, every choice for every
 ## part on the right.
 
+signal changed
+
 var _choice: NightSetup
 var _main: Node
 var _who := 0
@@ -95,15 +97,19 @@ func _taken(part: String, i: int) -> bool:
 
 
 func pick(part: String, i: int) -> void:
-	if _taken(part, i):
-		return
-	(_choice.cat_looks if _is_cat else _choice.parent_looks)[_who][part] = i
+	_wear(part, i)
 	refresh()
+
+
+func _wear(part: String, i: int) -> void:
+	if not _taken(part, i):
+		(_choice.cat_looks if _is_cat else _choice.parent_looks)[_who][part] = i
 
 
 func surprise() -> void:
 	for part: String in buttons:
-		pick(part, randi() % buttons[part].size())
+		_wear(part, randi() % buttons[part].size())
+	refresh()
 
 
 func usual() -> void:
@@ -118,6 +124,7 @@ func usual() -> void:
 
 
 func refresh() -> void:
+	changed.emit()
 	_portrait.wear(look())
 	for part: String in buttons:
 		var options: Array = Looks.parts(_is_cat)[part][1]

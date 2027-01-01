@@ -60,6 +60,8 @@ func setup(main: Node, choice: NightSetup) -> void:
 			Touch.choose(not Touch.on)
 			main._show_title()
 			main._title.touch_button.grab_focus())
+	if main.offers_fullscreen():
+		_small(row, "Full screen", main.toggle_fullscreen)
 	if not OS.has_feature("web"):
 		_small(row, "Quit", get_tree().quit)
 	_family(choice)

@@ -276,6 +276,17 @@ func _facing_the_room() -> void:
 	_check("no furniture faces a wall", stuck.is_empty())
 
 
+func _letter(letter: String) -> void:
+	for down in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = OS.find_keycode_from_string(letter.to_upper())
+		event.physical_keycode = event.keycode
+		event.unicode = letter.unicode_at(0)
+		event.pressed = down
+		Input.parse_input_event(event)
+		await _wait(0.05)
+
+
 func _names() -> void:
 	main.choice = NightSetup.new()
 	main._to_title()
@@ -290,18 +301,28 @@ func _names() -> void:
 	var field := get_viewport().gui_get_focus_owner() as LineEdit
 	_check("the name fields are reachable by keyboard", field == main._family.name_fields[0])
 	for letter in "Pimi":
-		var event := InputEventKey.new()
-		event.keycode = OS.find_keycode_from_string(letter.to_upper())
-		event.physical_keycode = event.keycode
-		event.unicode = letter.unicode_at(0)
-		event.pressed = true
-		Input.parse_input_event(event)
-		await _wait(0.05)
-		event = event.duplicate()
-		event.pressed = false
-		Input.parse_input_event(event)
+		await _letter(letter)
 	_check("typing renames a parent", main.choice.parent_name(0) == "Pimi" and main._family != null)
 	_check("typing M doesn't mute", not AudioServer.is_bus_mute(0))
+	await _press(KEY_ENTER)
+	await _letter("x")
+	_check("typing after Enter carries on", field.text == "Pimix")
+	await _press(KEY_BACKSPACE)
+	_check("and so does Backspace", field.text == "Pimi" and main.choice.parent_name(0) == "Pimi")
+	_stick(7, JOY_AXIS_LEFT_Y, 0.8)
+	await _wait(0.1)
+	_stick(7, JOY_AXIS_LEFT_Y, 0.0)
+	_check("a drifting stick doesn't leave the name", field.has_focus() and field.is_editing())
+	var other: LineEdit = main._family.name_fields[3]
+	for down in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = down
+		click.position = other.get_global_rect().get_center()
+		get_viewport().push_input(click, true)
+		await _wait(0.05)
+	await _letter("B")
+	_check("clicking a name picks all of it", other.text == "B" and main.choice.cat_name(1) == "B")
 	await _press(KEY_ENTER)
 	main._family.name_fields[2].text = "Wwwwwwwwww"
 	main._family.name_fields[2].text_changed.emit("Wwwwwwwwww")
@@ -690,9 +711,15 @@ func _online() -> void:
 	main._on_partner_joined()
 	await _wait(0.1)
 	await _shoot("online_ready")
+	main.choice.parent_looks[1] = {"nurses": 1}
+	main._on_told("look", {"hair": 2, "shirt": 0, "nurses": 0, "face": 99, "hat": 3})
 	await _press(KEY_ENTER)
 	var game: Game = main.game
 	_check("the host starts as the first parent", game.running and game.seat == 0 and not game.solo)
+	var dressed: Dictionary = game.night_setup.parent_look(1)
+	_check("the guest wears what they picked", dressed.hair == 2 and dressed.nurses == 1)
+	_check("but never the host's shirt", dressed.shirt != game.night_setup.parent_look(0).shirt and game.parents[1].color == Looks.SHIRTS[dressed.shirt])
+	_check("and the host's own family stays as it was", main.choice.parent_looks[1] == {"nurses": 1})
 	game.cats._next_prowl = INF
 	var sam: Parent = game.parents[0]
 	var kim: Parent = game.parents[1]
@@ -740,6 +767,25 @@ func _online() -> void:
 	main._keep_going()
 	await _wait(Online.VERSION + 2.0)
 	_check("silence is explained", "Kim" in game.hud.notice)
+	main._resume()
+	main.game.stop()
+	main.online.hosting = false
+	main._show_wait()
+	_check("a guest can't dress up before the family is known", main._host_family == null)
+	main._on_told("family", main.choice.packed())
+	await _wait(0.1)
+	await _shoot("online_guest")
+	await _press(KEY_ENTER)
+	_check("the guest can change their look", main._look != null and main._lobby == "wait")
+	main._look.pick("hair", 4)
+	main._look.pick("shirt", 0)
+	_check("except into the host's shirt", main._host_family.parent_look(1).hair == 4 and main._host_family.parent_look(1).shirt == 1)
+	await _shoot("online_guest_look")
+	await _press(KEY_ESCAPE)
+	_check("and goes back to waiting", main._look == null and main._lobby == "wait")
+	main._show_my_look()
+	main._on_told("start", main._host_family.packed())
+	_check("the night starts even from there", main._look == null and main.game.running and main.game.seat == 1)
 	main.online.together = false
 	main._to_title()
 	main.choice = NightSetup.new()
