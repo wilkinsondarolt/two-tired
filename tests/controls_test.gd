@@ -723,6 +723,15 @@ func _names() -> void:
 const TABBY := {"fur": 7, "pattern": 5, "marks": 2, "eyes": 1, "collar": 0}
 
 
+## How many shapes a cat with this coat is built from.
+func _pieces(pattern: String) -> int:
+	var cat := Cat.new()
+	cat.build_model(Looks.usual_cat(0).merged({"pattern": Looks.PATTERNS.find(pattern)}, true))
+	var count := cat.find_children("*", "MeshInstance3D", true, false).size()
+	cat.free()
+	return count
+
+
 func _looks() -> void:
 	main.choice = NightSetup.new()
 	main._show_family()
@@ -748,6 +757,8 @@ func _looks() -> void:
 		main._look.pick(part, TABBY[part])
 	_check("a cat can be a brown tabby with green eyes", main.choice.cat_look(1) == TABBY)
 	_check("the tabby survives saving and going online", Looks.cleaned(main.choice.cat_looks[1], true) == TABBY)
+	var bare := _pieces("Solid")
+	_check("stripes and patches are painted on, not stuck on", _pieces("Stripes") == bare and _pieces("Patches") == bare)
 	await _wait(0.2)
 	await _shoot("looks_tabby")
 	await _press(KEY_ESCAPE)

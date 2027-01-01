@@ -4,7 +4,10 @@ extends Node3D
 ## and now and then picks a fight with the other cat.
 
 enum Mood { ROAM, SNEAK, JUMP_UP, PAW, JUMP_DOWN, ERRAND, EAT, DIG, NAP }
+## The parts a coat is painted on, in the order coat.gdshader counts them.
+enum CoatPart { BODY, HEAD, TAIL, LEG }
 
+const COAT := preload("res://scripts/coat.gdshader")
 const WALK := 1.5
 const RUN := 4.5
 const SNEAK_SPEED := 2.6
@@ -79,11 +82,12 @@ func build_model(look: Dictionary) -> void:
 		has_iris = true
 	_model = Node3D.new()
 	add_child(_model)
-	Props.pill(_model, 0.15, 0.56, Vector3(0, 0.27, 0), fur).rotation.x = PI / 2
+	var body := Props.pill(_model, 0.15, 0.56, Vector3(0, 0.27, 0), fur)
+	body.rotation.x = PI / 2
 	Props.ball(_model, 0.12, Vector3(0, 0.21, 0.05), belly, Vector3(0.9, 0.8, 1.5))
 	_head = Node3D.new()
 	_model.add_child(_head)
-	Props.ball(_head, 0.17, Vector3(0, 0.42, 0.31), fur)
+	var face := Props.ball(_head, 0.17, Vector3(0, 0.42, 0.31), fur)
 	# Lighter than the fur when nothing else marks it, so the face still reads.
 	Props.ball(_head, 0.08, Vector3(0, 0.37, 0.44), muzzle, Vector3(1, 0.7, 0.7))
 	Props.ball(_head, 0.022, Vector3(0, 0.4, 0.495), Color("a4594a") if tabby else Color("f2758a"))
@@ -100,54 +104,32 @@ func build_model(look: Dictionary) -> void:
 	_model.add_child(_tail)
 	var tail := Props.pill(_tail, 0.045, 0.45, Vector3(0, 0.18, -0.05), points)
 	tail.rotation.x = -0.3
-	match pattern:
-		"Stripes":
-			for z: float in [-0.14, -0.03, 0.08]:
-				Props.tube(_model, 0.155, 0.045, Vector3(0, 0.272, z), marks).rotation.x = PI / 2
-			for x: float in [-0.05, 0.0, 0.05]:
-				Props.box(_head, Vector3(0.022, 0.03, 0.12), Vector3(x, 0.575, 0.34), marks, 0.01)
-			Props.ball(_tail, 0.052, Vector3(0, 0.37, -0.108), marks, Vector3(1, 1.3, 1))
-		"Patches":
-			Props.ball(_model, 0.11, Vector3(0.07, 0.34, -0.1), marks)
-			Props.ball(_model, 0.1, Vector3(-0.07, 0.33, 0.06), marks)
-			Props.ball(_head, 0.09, Vector3(0.07, 0.49, 0.34), marks)
-		"Tabby":
-			_tabby(marks.lerp(fur, 0.15), fur, muzzle, tail)
+	if pattern in ["Stripes", "Patches", "Tabby"]:
+		_paint(body, CoatPart.BODY, look.pattern, fur, marks, muzzle)
+		_paint(face, CoatPart.HEAD, look.pattern, fur, marks, muzzle)
+		if pattern != "Patches":
+			_paint(tail, CoatPart.TAIL, look.pattern, fur, marks, muzzle)
+	if tabby:
+		for leg in _legs:
+			_paint(leg, CoatPart.LEG, look.pattern, fur, marks, muzzle)
+		for x: float in [-0.099, 0.099]:
+			Props.tube(_head, 0.036, 0.09, Vector3(x, 0.58, 0.332), fur.lerp(Color("d9a596"), 0.6), 0.004)
 	var collar: Color = Looks.COLLARS[look.collar]
 	if collar.a > 0.0:
 		Props.tube(_model, 0.15, 0.045, Vector3(0, 0.345, 0.2), collar).rotation.x = 0.95
 		Props.ball(_model, 0.035, Vector3(0, 0.235, 0.3), Color("f7cf5e"))
 
 
-## A dark back with rings coming down from it, banded legs and tail, and the
-## face: an M on the forehead, pale around the eyes, lines running back from them.
-func _tabby(marks: Color, fur: Color, pale: Color, tail: Node3D) -> void:
-	Props.pill(_model, 0.06, 0.46, Vector3(0, 0.375, -0.02), marks).rotation.x = PI / 2
-	# Uneven on purpose: a wide ring, then a thin, fainter one.
-	for i in 7:
-		var wide := i % 2 == 0
-		var ring := Props.tube(_model, 0.154 if wide else 0.1525, 0.03 if wide else 0.014, Vector3(0, 0.272, -0.19 + i * 0.055), marks if wide else marks.lerp(fur, 0.35))
-		ring.rotation.x = PI / 2 + (0.1 if wide else -0.06)
-	for leg in _legs:
-		Props.tube(leg, 0.061, 0.014, Vector3(0, 0.012, 0), marks)
-	for y: float in [-0.08, -0.01, 0.06, 0.13]:
-		Props.tube(tail, 0.048, 0.028, Vector3(0, y, 0), marks)
-	Props.ball(tail, 0.049, Vector3(0, 0.19, 0), marks, Vector3(1, 1.1, 1))
-	_fleck(Vector3(0, 0.8, 0.6), Vector2(0.01, 0.045), marks)
-	for side: float in [-1.0, 1.0]:
-		_fleck(Vector3(0.43 * side, 0.27, 0.86), Vector2(0.048, 0.05), pale.lerp(fur, 0.25))
-		_fleck(Vector3(0.2 * side, 0.78, 0.62), Vector2(0.01, 0.045), marks, -0.25 * side)
-		_fleck(Vector3(0.42 * side, 0.66, 0.66), Vector2(0.009, 0.034), marks, -0.45 * side)
-		_fleck(Vector3(0.85 * side, 0.2, 0.5), Vector2(0.045, 0.011), marks, 0.15 * side)
-		_fleck(Vector3(0.85 * side, -0.12, 0.5), Vector2(0.04, 0.011), marks, -0.1 * side)
-		Props.tube(_head, 0.036, 0.09, Vector3(0.099 * side, 0.58, 0.332), fur.lerp(Color("d9a596"), 0.6), 0.004)
-
-
-## A flat oval lying on the head, `toward` being where on it.
-func _fleck(toward: Vector3, size: Vector2, color: Color, tilt := 0.0) -> void:
-	var out := toward.normalized()
-	var fleck := Props.ball(_head, 1.0, Vector3(0, 0.42, 0.31) + out * 0.166, color)
-	fleck.basis = Basis.looking_at(-out) * Basis(Vector3.BACK, tilt) * Basis.from_scale(Vector3(size.x, size.y, 0.009))
+## Paints the markings of this look on one part of the cat.
+func _paint(node: MeshInstance3D, part: CoatPart, pattern: int, fur: Color, marks: Color, pale: Color) -> void:
+	var paint := ShaderMaterial.new()
+	paint.shader = COAT
+	paint.set_shader_parameter("part", part)
+	paint.set_shader_parameter("pattern", pattern)
+	paint.set_shader_parameter("fur", fur)
+	paint.set_shader_parameter("marks", marks)
+	paint.set_shader_parameter("pale", pale)
+	node.material_override = paint
 
 
 
