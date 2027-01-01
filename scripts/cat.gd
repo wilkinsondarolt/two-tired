@@ -47,6 +47,8 @@ var _legs: Array[MeshInstance3D] = []
 var _tail: Node3D
 var _head: Node3D
 var _eyes: Array[MeshInstance3D] = []
+## The colored part of the eyes, for cats that show any.
+var _irises: Array[MeshInstance3D] = []
 var _nap_left := 0.0
 
 
@@ -64,6 +66,17 @@ func build_model(look: Dictionary) -> void:
 	var belly := marks if pattern == "Light belly" else fur
 	var paws := marks if pattern in ["Light belly", "Points"] else fur
 	var points := marks if pattern == "Points" else fur
+	var tabby := pattern == "Tabby"
+	var muzzle := paws if paws != fur else fur.lightened(0.3)
+	if tabby:
+		belly = fur.lerp(Color("e8c590"), 0.3)
+		muzzle = fur.lerp(Color("f0d2a4"), 0.6)
+	var iris: Color = Looks.EYES[look.eyes]
+	var has_iris: bool = look.eyes > 0
+	# Dark eyes would vanish in black fur.
+	if not has_iris and fur.get_luminance() < 0.05:
+		iris = Color("f7cf5e")
+		has_iris = true
 	_model = Node3D.new()
 	add_child(_model)
 	Props.pill(_model, 0.15, 0.56, Vector3(0, 0.27, 0), fur).rotation.x = PI / 2
@@ -72,20 +85,21 @@ func build_model(look: Dictionary) -> void:
 	_model.add_child(_head)
 	Props.ball(_head, 0.17, Vector3(0, 0.42, 0.31), fur)
 	# Lighter than the fur when nothing else marks it, so the face still reads.
-	Props.ball(_head, 0.08, Vector3(0, 0.37, 0.44), paws if paws != fur else fur.lightened(0.3), Vector3(1, 0.7, 0.7))
-	Props.ball(_head, 0.022, Vector3(0, 0.4, 0.495), Color("f2758a"))
+	Props.ball(_head, 0.08, Vector3(0, 0.37, 0.44), muzzle, Vector3(1, 0.7, 0.7))
+	Props.ball(_head, 0.022, Vector3(0, 0.4, 0.495), Color("a4594a") if tabby else Color("f2758a"))
 	for x: float in [-0.09, 0.09]:
 		var ear := marks if pattern == "Patches" and x > 0.0 else points
 		Props.tube(_head, 0.065, 0.14, Vector3(x * 1.1, 0.59, 0.3), ear, 0.005)
-		if fur.get_luminance() < 0.05:
-			Props.ball(_head, 0.038, Vector3(x * 0.8, 0.46, 0.447), Color("f7cf5e"))
-		_eyes.append(Props.ball(_head, 0.03, Vector3(x * 0.8, 0.46, 0.455), Color("2c2433")))
+		if has_iris:
+			_irises.append(Props.ball(_head, 0.042, Vector3(x * 0.8, 0.46, 0.434), iris))
+		_eyes.append(Props.ball(_head, 0.029 if has_iris else 0.03, Vector3(x * 0.8, 0.46, 0.455), Color("2c2433")))
 		for z: float in [-0.17, 0.17]:
 			_legs.append(Props.ball(_model, 0.06, Vector3(x, 0.07, z), paws, Vector3(1, 1.3, 1)))
 	_tail = Node3D.new()
 	_tail.position = Vector3(0, 0.34, -0.26)
 	_model.add_child(_tail)
-	Props.pill(_tail, 0.045, 0.45, Vector3(0, 0.18, -0.05), points).rotation.x = -0.3
+	var tail := Props.pill(_tail, 0.045, 0.45, Vector3(0, 0.18, -0.05), points)
+	tail.rotation.x = -0.3
 	match pattern:
 		"Stripes":
 			for z: float in [-0.14, -0.03, 0.08]:
@@ -97,10 +111,44 @@ func build_model(look: Dictionary) -> void:
 			Props.ball(_model, 0.11, Vector3(0.07, 0.34, -0.1), marks)
 			Props.ball(_model, 0.1, Vector3(-0.07, 0.33, 0.06), marks)
 			Props.ball(_head, 0.09, Vector3(0.07, 0.49, 0.34), marks)
+		"Tabby":
+			_tabby(marks.lerp(fur, 0.15), fur, muzzle, tail)
 	var collar: Color = Looks.COLLARS[look.collar]
 	if collar.a > 0.0:
 		Props.tube(_model, 0.15, 0.045, Vector3(0, 0.345, 0.2), collar).rotation.x = 0.95
 		Props.ball(_model, 0.035, Vector3(0, 0.235, 0.3), Color("f7cf5e"))
+
+
+## A dark back with rings coming down from it, banded legs and tail, and the
+## face: an M on the forehead, pale around the eyes, lines running back from them.
+func _tabby(marks: Color, fur: Color, pale: Color, tail: Node3D) -> void:
+	Props.pill(_model, 0.06, 0.46, Vector3(0, 0.375, -0.02), marks).rotation.x = PI / 2
+	# Uneven on purpose: a wide ring, then a thin, fainter one.
+	for i in 7:
+		var wide := i % 2 == 0
+		var ring := Props.tube(_model, 0.154 if wide else 0.1525, 0.03 if wide else 0.014, Vector3(0, 0.272, -0.19 + i * 0.055), marks if wide else marks.lerp(fur, 0.35))
+		ring.rotation.x = PI / 2 + (0.1 if wide else -0.06)
+	for leg in _legs:
+		Props.tube(leg, 0.061, 0.014, Vector3(0, 0.012, 0), marks)
+	for y: float in [-0.08, -0.01, 0.06, 0.13]:
+		Props.tube(tail, 0.048, 0.028, Vector3(0, y, 0), marks)
+	Props.ball(tail, 0.049, Vector3(0, 0.19, 0), marks, Vector3(1, 1.1, 1))
+	_fleck(Vector3(0, 0.8, 0.6), Vector2(0.01, 0.045), marks)
+	for side: float in [-1.0, 1.0]:
+		_fleck(Vector3(0.43 * side, 0.27, 0.86), Vector2(0.048, 0.05), pale.lerp(fur, 0.25))
+		_fleck(Vector3(0.2 * side, 0.78, 0.62), Vector2(0.01, 0.045), marks, -0.25 * side)
+		_fleck(Vector3(0.42 * side, 0.66, 0.66), Vector2(0.009, 0.034), marks, -0.45 * side)
+		_fleck(Vector3(0.85 * side, 0.2, 0.5), Vector2(0.045, 0.011), marks, 0.15 * side)
+		_fleck(Vector3(0.85 * side, -0.12, 0.5), Vector2(0.04, 0.011), marks, -0.1 * side)
+		Props.tube(_head, 0.036, 0.09, Vector3(0.099 * side, 0.58, 0.332), fur.lerp(Color("d9a596"), 0.6), 0.004)
+
+
+## A flat oval lying on the head, `toward` being where on it.
+func _fleck(toward: Vector3, size: Vector2, color: Color, tilt := 0.0) -> void:
+	var out := toward.normalized()
+	var fleck := Props.ball(_head, 1.0, Vector3(0, 0.42, 0.31) + out * 0.166, color)
+	fleck.basis = Basis.looking_at(-out) * Basis(Vector3.BACK, tilt) * Basis.from_scale(Vector3(size.x, size.y, 0.009))
+
 
 
 func go_to(cell: Vector2i, running := false) -> void:
@@ -374,5 +422,7 @@ func _curl_up(curled: bool) -> void:
 	_head.rotation = Vector3(0, -0.9, 0) if curled else Vector3.ZERO
 	for eye in _eyes:
 		eye.scale = Vector3(1.3, 0.25, 1.0) if curled else Vector3.ONE
+	for iris in _irises:
+		iris.visible = not curled
 	_tail.position = Vector3(-0.14, 0.12, -0.26) if curled else Vector3(0, 0.34, -0.26)
 	_tail.rotation = Vector3(PI / 2, -0.5, 0) if curled else Vector3(0, 0, _tail.rotation.z)

@@ -72,6 +72,8 @@ const PT := {
 	"Stripes": "Listras",
 	"Patches": "Malhas",
 	"Points": "Siamês",
+	"Tabby": "Rajado",
+	"Eyes": "Olhos",
 	"None": "Sem",
 	# How to play
 	"Clear the to-do list and stop the cat fights before they break something.": "Dê conta da lista de tarefas e aparte as brigas dos gatos antes que quebrem alguma coisa.",

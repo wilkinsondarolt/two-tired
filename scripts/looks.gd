@@ -5,12 +5,14 @@ class_name Looks
 const SKINS: Array[Color] = [Color("fbdcc4"), Color("f2c3a0"), Color("dba27a"), Color("b97a52"), Color("8d5638"), Color("6b4230")]
 const HAIR_COLORS: Array[Color] = [Color("6b3f2a"), Color("2f2a3d"), Color("b5622e"), Color("d9b062"), Color("a5a3ad"), Color("c85a8a"), Color("4f7fc4")]
 const SHIRTS: Array[Color] = [Color("f0705a"), Color("35a79c"), Color("8f6fd0"), Color("4a86d8"), Color("d95f95"), Color("cf9226"), Color("6b9e4a"), Color("6b7488")]
-const FURS: Array[Color] = [Color("f0954a"), Color("5a5468"), Color("f4ead8"), Color("9a9aa6"), Color("8a5f42"), Color("302c3a"), Color("dcb588")]
+const FURS: Array[Color] = [Color("f0954a"), Color("5a5468"), Color("f4ead8"), Color("9a9aa6"), Color("8a5f42"), Color("302c3a"), Color("dcb588"), Color("76634a")]
 const MARKINGS: Array[Color] = [Color("fff0d9"), Color("e8e4ee"), Color("3a3340"), Color("8a5a34"), Color("f0954a"), Color("9b98a8")]
 const COLLARS: Array[Color] = [Color.TRANSPARENT, Color("e2504a"), Color("4a86d8"), Color("4fae74"), Color("f7cf5e"), Color("f2758a")]
+## The first one is the plain dark eye.
+const EYES: Array[Color] = [Color("2c2433"), Color("93a558"), Color("e8a534"), Color("f7cf5e"), Color("7fbbe6")]
 const HAIRS: Array[String] = ["Bun", "Long", "Short", "Curly", "Bald"]
 const FACES: Array[String] = ["Plain", "Beard", "Moustache", "Glasses"]
-const PATTERNS: Array[String] = ["Light belly", "Solid", "Stripes", "Patches", "Points"]
+const PATTERNS: Array[String] = ["Light belly", "Solid", "Stripes", "Patches", "Points", "Tabby"]
 
 const NURSES: Array[String] = ["No", "Yes"]
 
@@ -20,7 +22,8 @@ const PARENT_PARTS := {
 	"face": ["Face", FACES], "shirt": ["Shirt", SHIRTS], "nurses": ["Can breastfeed", NURSES],
 }
 const CAT_PARTS := {
-	"fur": ["Fur", FURS], "pattern": ["Coat", PATTERNS], "marks": ["Markings", MARKINGS], "collar": ["Collar", COLLARS],
+	"fur": ["Fur", FURS], "pattern": ["Coat", PATTERNS], "marks": ["Markings", MARKINGS],
+	"eyes": ["Eyes", EYES], "collar": ["Collar", COLLARS],
 }
 
 
@@ -35,7 +38,7 @@ static func usual_parent(i: int, role: String) -> Dictionary:
 
 
 static func usual_cat(i: int) -> Dictionary:
-	return {"fur": i, "pattern": 0, "marks": i, "collar": 0}
+	return {"fur": i, "pattern": 0, "marks": i, "eyes": 0, "collar": 0}
 
 
 static func parts(is_cat: bool) -> Dictionary:

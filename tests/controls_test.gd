@@ -383,6 +383,7 @@ func _drying() -> void:
 
 
 func _cat_nap() -> void:
+	main.choice.cat_looks = [TABBY.duplicate(), TABBY.duplicate()] as Array[Dictionary]
 	main.play()
 	var game: Game = main.game
 	var sam: Parent = game.parents[0]
@@ -403,7 +404,7 @@ func _cat_nap() -> void:
 	cat.nap_on(seat)
 	await _until(cat.napping)
 	await _wait(0.5)
-	_check("curled up with its eyes closed", seat.kind == "sofa" and seat.cat == cat and cat._eyes[0].scale.y < 0.5 and cat.position.y > 0.4)
+	_check("curled up with its eyes closed", seat.kind == "sofa" and seat.cat == cat and cat._eyes[0].scale.y < 0.5 and not cat._irises[0].visible and cat.position.y > 0.4)
 	await _shoot("cat_nap")
 	_stand(sam, seat, Vector3(1, 0, 0))
 	await _wait(0.1)
@@ -413,12 +414,13 @@ func _cat_nap() -> void:
 	var score := game.score
 	await _press(KEY_E)
 	await _wait(1.0)
-	_check("waking it frees the seat, for no points", seat.cat == null and game.score == score and cat.mood == Cat.Mood.ROAM and cat._eyes[0].scale == Vector3.ONE)
+	_check("waking it frees the seat, for no points", seat.cat == null and game.score == score and cat.mood == Cat.Mood.ROAM and cat._eyes[0].scale == Vector3.ONE and cat._irises[0].visible)
 	cat.position = House.to_world(seat.front_cell())
 	cat.nap_on(seat)
 	_check("left alone, it gets up by itself", await _until(func() -> bool: return cat.napping()) and await _until(func() -> bool: return cat.mood == Cat.Mood.ROAM or cat._nap_left <= 0.0))
 	await _wait(0.6)
 	_check("and leaves the sofa", seat.cat == null and is_zero_approx(cat.position.y))
+	main.choice.cat_looks = [{}, {}] as Array[Dictionary]
 
 
 func _bed_nap(cat: Cat) -> void:
@@ -718,6 +720,9 @@ func _names() -> void:
 	main.choice = NightSetup.new()
 
 
+const TABBY := {"fur": 7, "pattern": 5, "marks": 2, "eyes": 1, "collar": 0}
+
+
 func _looks() -> void:
 	main.choice = NightSetup.new()
 	main._show_family()
@@ -738,6 +743,13 @@ func _looks() -> void:
 	main._show_look(1, true)
 	await _wait(0.2)
 	await _shoot("looks_cat")
+	_check("cats keep their dark eyes until somebody picks a color", main.choice.cat_look(1).eyes == 0)
+	for part: String in TABBY:
+		main._look.pick(part, TABBY[part])
+	_check("a cat can be a brown tabby with green eyes", main.choice.cat_look(1) == TABBY)
+	_check("the tabby survives saving and going online", Looks.cleaned(main.choice.cat_looks[1], true) == TABBY)
+	await _wait(0.2)
+	await _shoot("looks_tabby")
 	await _press(KEY_ESCAPE)
 	_check("Esc goes back to the family", main._look == null and main._family.look_buttons[3].has_focus())
 	await _shoot("looks_changed")
