@@ -64,7 +64,7 @@ Paste into the editor's HTML view.
 <li>Play as mom and dad, two moms, two dads, or a solo parent for the hard mode</li>
 <li>Choose formula or breastfeeding, which play differently</li>
 <li>Share one screen with a friend, or play alone and switch between both parents</li>
-<li>Name the parents and the cats after your own</li>
+<li>Name the parents and the cats after your own, and change how they look</li>
 </ul>
 
 <h2>Controls</h2>
@@ -78,3 +78,12 @@ Paste into the editor's HTML view.
 <p>Tap Use once to start a longer job. It carries on until you move.</p>
 <p>One gamepad plays parent 2. With two, each parent gets one. Press Y on the title screen to swap.</p>
 ```
+
+## Theme
+
+- **BG:** #17152b, with `background.png` repeated
+- **BG 2:** #fff8ea
+- **Text:** #2c2433
+- **Link:** #c9412a
+- **Banner:** `banner.png`
+- **Embed BG:** `embed-bg.png`

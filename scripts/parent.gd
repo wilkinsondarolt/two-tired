@@ -18,7 +18,7 @@ const NURSE_RELIEF := 2.0
 
 var game: Game
 var index := 0
-## "mom" or "dad".
+## "mom" or "dad"; it only picks their usual look.
 var role := ""
 var pname := ""
 var color := Color.WHITE
@@ -57,12 +57,11 @@ var _eyes: Array[MeshInstance3D] = []
 var _held_node: Node3D
 
 
-func setup(p_game: Game, p_index: int, p_role: String, p_name: String, p_color: Color, hair: Color, cell: Vector2i) -> void:
+func setup(p_game: Game, p_index: int, p_role: String, p_name: String, look: Dictionary, cell: Vector2i) -> void:
 	game = p_game
 	index = p_index
 	role = p_role
 	pname = p_name
-	color = p_color
 	position = House.to_world(cell)
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	_shape = CollisionShape3D.new()
@@ -71,35 +70,63 @@ func setup(p_game: Game, p_index: int, p_role: String, p_name: String, p_color: 
 	_shape.shape.height = 1.0
 	_shape.position.y = 0.5
 	add_child(_shape)
-	_build_model(hair)
+	build_model(look)
 
 
-func _build_model(hair: Color) -> void:
+func build_model(look: Dictionary) -> void:
+	color = Looks.SHIRTS[look.shirt]
+	var skin: Color = Looks.SKINS[look.skin]
+	var hair: Color = Looks.HAIR_COLORS[look.hair_color]
 	_model = Node3D.new()
 	add_child(_model)
 	Props.pill(_model, 0.29, 0.85, Vector3(0, 0.56, 0), color)
-	Props.box(_model, Vector3(0.6, 0.08, 0.6), Vector3(0, 0.5, 0), color.darkened(0.25), 0.04)
-	Props.ball(_model, 0.3, Vector3(0, 1.15, 0), Items.SKIN)
-	Props.ball(_model, 0.31, Vector3(0, 1.23, -0.06), hair)
-	if role == "dad":
-		for x: float in [-0.14, 0.0, 0.14]:
-			Props.ball(_model, 0.1, Vector3(x, 1.48, 0.05), hair)
-		if index == 0:
-			Props.ball(_model, 0.2, Vector3(0, 0.98, 0.13), hair, Vector3(1.1, 0.65, 0.85))
-		else:
-			Props.box(_model, Vector3(0.2, 0.05, 0.06), Vector3(0, 1.04, 0.285), hair, 0.02)
-	elif index == 0:
-		Props.ball(_model, 0.15, Vector3(0, 1.56, -0.1), hair)
-	else:
-		Props.pill(_model, 0.22, 0.72, Vector3(0, 1.0, -0.2), hair)
-		for x: float in [-0.25, 0.25]:
-			Props.pill(_model, 0.09, 0.5, Vector3(x, 1.02, -0.02), hair)
+	Props.tube(_model, 0.3, 0.07, Vector3(0, 0.5, 0), color.darkened(0.25))
+	Props.ball(_model, 0.3, Vector3(0, 1.15, 0), skin)
+	_add_hair(Looks.HAIRS[look.hair], hair)
+	_add_face(Looks.FACES[look.face], hair)
 	for x: float in [-0.11, 0.11]:
-		Props.ball(_model, 0.06, Vector3(x, 1.09, 0.255), Color("b98aa6"), Vector3(1, 0.7, 0.5))
+		Props.ball(_model, 0.06, Vector3(x, 1.09, 0.255), skin.lerp(Color("8051ac"), 0.5), Vector3(1, 0.7, 0.5))
 		_eyes.append(Props.ball(_model, 0.042, Vector3(x, 1.14, 0.28), Color("2c2433")))
 	for x: float in [-0.33, 0.33]:
-		_hands.append(Props.ball(_model, 0.09, Vector3(x, 0.62, 0.1), Items.SKIN))
+		_hands.append(Props.ball(_model, 0.09, Vector3(x, 0.62, 0.1), skin))
 		_feet.append(Props.ball(_model, 0.12, Vector3(x * 0.45, 0.08, 0.03), color.darkened(0.45), Vector3(1, 0.7, 1.4)))
+
+
+func _add_hair(style: String, hair: Color) -> void:
+	if style == "Bald":
+		return
+	Props.ball(_model, 0.31, Vector3(0, 1.23, -0.06), hair)
+	match style:
+		"Bun":
+			Props.ball(_model, 0.15, Vector3(0, 1.56, -0.1), hair)
+		"Long":
+			Props.pill(_model, 0.22, 0.72, Vector3(0, 1.0, -0.2), hair)
+			for x: float in [-0.25, 0.25]:
+				Props.pill(_model, 0.09, 0.5, Vector3(x, 1.02, -0.02), hair)
+		"Short":
+			for x: float in [-0.14, 0.0, 0.14]:
+				Props.ball(_model, 0.1, Vector3(x, 1.48, 0.05), hair)
+		"Curly":
+			for i in 9:
+				var a := i * TAU / 9.0
+				Props.ball(_model, 0.13, Vector3(cos(a) * 0.27, 1.34 - maxf(0.0, -sin(a)) * 0.16, sin(a) * 0.2 - 0.04), hair)
+			for x: float in [-0.13, 0.0, 0.13]:
+				Props.ball(_model, 0.15, Vector3(x, 1.48, -0.04), hair)
+
+
+func _add_face(style: String, hair: Color) -> void:
+	match style:
+		"Beard":
+			Props.ball(_model, 0.2, Vector3(0, 0.98, 0.13), hair, Vector3(1.1, 0.65, 0.85))
+		"Moustache":
+			Props.box(_model, Vector3(0.2, 0.05, 0.06), Vector3(0, 1.04, 0.285), hair, 0.02)
+		"Glasses":
+			for x: float in [-0.11, 0.11]:
+				var rim := TorusMesh.new()
+				rim.inner_radius = 0.062
+				rim.outer_radius = 0.082
+				Props.add(_model, rim, Vector3(x, 1.14, 0.3), Color("2c2433")).rotation.x = PI / 2
+			Props.box(_model, Vector3(0.07, 0.018, 0.018), Vector3(0, 1.15, 0.315), Color("2c2433"), 0.008)
 
 
 func _physics_process(delta: float) -> void:
@@ -292,8 +319,13 @@ func asleep() -> bool:
 	return state == State.RESTING and care_progress() < 0.0
 
 
+## 0..1 while recovering from a burnout, or -1.
+func recovery() -> float:
+	return 1.0 - _burnout_left / BURNOUT_TIME if state == State.BURNED_OUT else -1.0
+
+
 func can_nurse() -> bool:
-	return role == "mom" and game.night_setup.breastfeeds()
+	return game.night_setup.breastfeeds() and game.night_setup.nurses(index)
 
 
 func _get_up() -> void:

@@ -189,13 +189,17 @@ static func _decorate_baby_room(root: Node3D) -> void:
 		mesh.font_size = 64
 		mesh.depth = 0.08
 		Props.add(root, mesh, Vector3(-5.0 + i * 0.52, 1.4, wall), paints[i], 0.35)
-	# A mobile over the crib.
-	var crib := to_world(Vector2i(1, 1))
-	Props.tube(root, 0.02, 1.0, crib + Vector3(-0.45, 1.35, -0.4), Color("fbf3e4"))
-	Props.box(root, Vector3(0.5, 0.04, 0.04), crib + Vector3(-0.2, 1.85, -0.4), Color("fbf3e4"), 0.015)
+	# A mobile over the middle of the crib, on an arm from the back rail. The
+	# nudge makes up for the camera, which sees tall things here lean left.
+	var crib := to_world(Vector2i(1, 1)) + Vector3(0.19, -0.2, 0)
+	var cream := Color("fbf3e4")
+	Props.tube(root, 0.02, 1.0, crib + Vector3(0, 1.35, -0.42), cream)
+	Props.box(root, Vector3(0.04, 0.04, 0.46), crib + Vector3(0, 1.85, -0.21), cream, 0.015)
+	Props.box(root, Vector3(0.52, 0.04, 0.04), crib + Vector3(0, 1.85, 0), cream, 0.015)
 	for i in 3:
-		Props.tube(root, 0.008, 0.25, crib + Vector3(-0.25 + i * 0.15, 1.72, -0.4), Color("fbf3e4"))
-		Props.ball(root, 0.07, crib + Vector3(-0.25 + i * 0.15, 1.56, -0.4), paints[i])
+		var spot := crib + Vector3((i - 1) * 0.22, 1.72, 0)
+		Props.tube(root, 0.008, 0.25, spot, cream)
+		Props.ball(root, 0.07, spot + Vector3(0, -0.16, 0), paints[i])
 
 
 static func _rug(root: Node3D, cell: Vector2i, size: Vector2, outer: Color, inner: Color) -> void:

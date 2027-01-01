@@ -32,26 +32,55 @@ var _legs: Array[MeshInstance3D] = []
 var _tail: Node3D
 
 
-func setup(p_game: Game, p_name: String, fur: Color, belly: Color, cell: Vector2i) -> void:
+func setup(p_game: Game, p_name: String, look: Dictionary, cell: Vector2i) -> void:
 	game = p_game
 	cname = p_name
 	position = House.to_world(cell)
+	build_model(look)
+
+
+func build_model(look: Dictionary) -> void:
+	var fur: Color = Looks.FURS[look.fur]
+	var marks: Color = Looks.MARKINGS[look.marks]
+	var pattern: String = Looks.PATTERNS[look.pattern]
+	var belly := marks if pattern == "Light belly" else fur
+	var paws := marks if pattern in ["Light belly", "Points"] else fur
+	var points := marks if pattern == "Points" else fur
 	_model = Node3D.new()
 	add_child(_model)
 	Props.pill(_model, 0.15, 0.56, Vector3(0, 0.27, 0), fur).rotation.x = PI / 2
 	Props.ball(_model, 0.12, Vector3(0, 0.21, 0.05), belly, Vector3(0.9, 0.8, 1.5))
 	Props.ball(_model, 0.17, Vector3(0, 0.42, 0.31), fur)
-	Props.ball(_model, 0.08, Vector3(0, 0.37, 0.44), belly, Vector3(1, 0.7, 0.7))
+	# Lighter than the fur when nothing else marks it, so the face still reads.
+	Props.ball(_model, 0.08, Vector3(0, 0.37, 0.44), paws if paws != fur else fur.lightened(0.3), Vector3(1, 0.7, 0.7))
 	Props.ball(_model, 0.022, Vector3(0, 0.4, 0.495), Color("f2758a"))
 	for x: float in [-0.09, 0.09]:
-		Props.tube(_model, 0.065, 0.14, Vector3(x * 1.1, 0.59, 0.3), fur, 0.005)
+		var ear := marks if pattern == "Patches" and x > 0.0 else points
+		Props.tube(_model, 0.065, 0.14, Vector3(x * 1.1, 0.59, 0.3), ear, 0.005)
+		if fur.get_luminance() < 0.05:
+			Props.ball(_model, 0.038, Vector3(x * 0.8, 0.46, 0.447), Color("f7cf5e"))
 		Props.ball(_model, 0.03, Vector3(x * 0.8, 0.46, 0.455), Color("2c2433"))
 		for z: float in [-0.17, 0.17]:
-			_legs.append(Props.ball(_model, 0.06, Vector3(x, 0.07, z), belly, Vector3(1, 1.3, 1)))
+			_legs.append(Props.ball(_model, 0.06, Vector3(x, 0.07, z), paws, Vector3(1, 1.3, 1)))
 	_tail = Node3D.new()
 	_tail.position = Vector3(0, 0.34, -0.26)
 	_model.add_child(_tail)
-	Props.pill(_tail, 0.045, 0.45, Vector3(0, 0.18, -0.05), fur).rotation.x = -0.3
+	Props.pill(_tail, 0.045, 0.45, Vector3(0, 0.18, -0.05), points).rotation.x = -0.3
+	match pattern:
+		"Stripes":
+			for z: float in [-0.14, -0.03, 0.08]:
+				Props.tube(_model, 0.155, 0.045, Vector3(0, 0.272, z), marks).rotation.x = PI / 2
+			for x: float in [-0.05, 0.0, 0.05]:
+				Props.box(_model, Vector3(0.022, 0.03, 0.12), Vector3(x, 0.575, 0.34), marks, 0.01)
+			Props.ball(_tail, 0.052, Vector3(0, 0.37, -0.108), marks, Vector3(1, 1.3, 1))
+		"Patches":
+			Props.ball(_model, 0.11, Vector3(0.07, 0.34, -0.1), marks)
+			Props.ball(_model, 0.1, Vector3(-0.07, 0.33, 0.06), marks)
+			Props.ball(_model, 0.09, Vector3(0.07, 0.49, 0.34), marks)
+	var collar: Color = Looks.COLLARS[look.collar]
+	if collar.a > 0.0:
+		Props.tube(_model, 0.15, 0.045, Vector3(0, 0.345, 0.2), collar).rotation.x = 0.95
+		Props.ball(_model, 0.035, Vector3(0, 0.235, 0.3), Color("f7cf5e"))
 
 
 func go_to(cell: Vector2i, running := false) -> void:

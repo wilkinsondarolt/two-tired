@@ -11,8 +11,6 @@ const SOLO_EASE := 1.35
 ## A solo parent gets a smaller break, the goals of a couple, and more stress.
 const LONE_EASE := 1.2
 const LONE_STRESS := 1.25
-const PLAYER_COLORS: Array[Color] = [Color("f0705a"), Color("35a79c")]
-const HAIR_COLORS: Array[Color] = [Color("6b3f2a"), Color("2f2a3d")]
 ## A solo parent has nobody to take over, so a second burnout ends the night.
 const LONE_BURNOUTS := 2
 const HUG_WAIT := 30.0
@@ -62,6 +60,7 @@ func setup(p_night: NightSetup, p_sfx: Sfx) -> void:
 func _ready() -> void:
 	world = Node3D.new()
 	add_child(world)
+	Items.baby_skin = Looks.baby_skin(range(night_setup.parents().size()).map(night_setup.parent_look))
 	nav = House.build_nav()
 	open_cells = House.floor_cells()
 	_windows = House.build_shell(world)
@@ -95,7 +94,7 @@ func _add_parent(role: String) -> void:
 	var i := parents.size()
 	var p := Parent.new()
 	world.add_child(p)
-	p.setup(self, i, role, night_setup.parent_name(i), PLAYER_COLORS[i], HAIR_COLORS[i], House.PARENT_STARTS[i])
+	p.setup(self, i, role, night_setup.parent_name(i), night_setup.parent_look(i), House.PARENT_STARTS[i])
 	parents.append(p)
 
 
@@ -220,11 +219,20 @@ func station(kind: String) -> Station:
 	return null
 
 
+## Whether an item is in someone's hands, on a counter, in a machine or on the floor.
+func around(item: int) -> bool:
+	return (stations.any(func(s: Station) -> bool: return s.item == item)
+		or parents.any(func(p: Parent) -> bool: return p.held == item)
+		or dropped.any(func(thing: Dropped) -> bool: return thing.item == item))
+
+
 ## Whether there is still litter to scoop, or a bag of it lying around.
 func litter_left() -> bool:
-	return (stations.any(func(s: Station) -> bool: return s.item == Items.LITTER or s.kind == "litter" and s.stock > 0)
-		or parents.any(func(p: Parent) -> bool: return p.held == Items.LITTER)
-		or dropped.any(func(thing: Dropped) -> bool: return thing.item == Items.LITTER))
+	return litter_soiled() or around(Items.LITTER)
+
+
+func litter_soiled() -> bool:
+	return stations.any(func(s: Station) -> bool: return s.kind == "litter" and s.stock > 0)
 
 
 func targets(p: Parent) -> Array[Node3D]:

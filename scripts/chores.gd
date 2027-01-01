@@ -17,7 +17,7 @@ const TYPES := {
 	"litter": {"title": "Scoop the litter", "steps": "Both litter boxes > Bin", "icon": Items.LITTER, "time": 50.0, "points": 20, "baby": false},
 }
 ## Replaces "feed" when the family breastfeeds.
-const NURSING := {"title": "Breastfeed", "steps": "Mom takes the baby to any seat", "icon": Items.MILK, "time": 42.0, "points": 30, "baby": true}
+const NURSING := {"title": "Breastfeed", "steps": "Take the baby to any seat", "icon": Items.MILK, "time": 42.0, "points": 30, "baby": true}
 ## The night opens with a fixed order, so every chore is met once.
 const OPENING: Array = [[1.5, "feed"], [13.0, "cats"], [22.0, "laundry"], [38.0, "diaper"], [52.0, "cuddle"], [64.0, "litter"]]
 const LATE_PENALTY := 10
@@ -83,6 +83,30 @@ func add(type: String) -> void:
 		for s in game.stations:
 			if s.kind == "litter":
 				s.soil()
+
+
+## Which of a chore's steps is next, counting from 0.
+func step(type: String) -> int:
+	match type:
+		"feed":
+			if game.night_setup.breastfeeds():
+				return 0
+			if game.around(Items.WARM_BOTTLE):
+				return 3
+			if game.around(Items.COLD_BOTTLE):
+				return 2
+			return 1 if game.around(Items.BOTTLE) else 0
+		"diaper":
+			return 1 if game.baby.place == game.station("table") else 0
+		"laundry":
+			if game.around(Items.CLEAN_LAUNDRY):
+				return 2
+			return 1 if game.around(Items.DIRTY_LAUNDRY) else 0
+		"cats":
+			return 1 if game.around(Items.CAT_FOOD) else 0
+		"litter":
+			return 0 if game.litter_soiled() else 1
+	return 0
 
 
 func find(type: String) -> Chore:

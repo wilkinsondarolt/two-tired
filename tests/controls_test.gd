@@ -4,6 +4,7 @@ extends Node
 ##   godot --headless --fixed-fps 60 --path . -- --controls_test
 ##
 ## --shots=DIR also saves staged screenshots (needs a window).
+## --only=tracking,looks runs just those parts.
 
 var main: Node
 var shots := ""
@@ -15,6 +16,12 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
 			shots = arg.trim_prefix("--shots=")
+		elif arg.begins_with("--only="):
+			await _wait(0.5)
+			for part in arg.trim_prefix("--only=").split(","):
+				await call("_" + part)
+			_finish()
+			return
 	_run()
 
 
@@ -91,10 +98,17 @@ func _run() -> void:
 	await _baby_sleeps()
 	await _solo()
 	await _breastfeeding()
+	_any_parent_nurses()
+	await _tracking()
 	await _lone_parent()
 	await _title_choices()
 	await _names()
+	await _looks()
 	await _gamepads()
+	_finish()
+
+
+func _finish() -> void:
 	print("CONTROLS ", "FAILED %d" % failures if failures else "ok")
 	get_tree().quit(1 if failures else 0)
 
@@ -174,7 +188,7 @@ func _cat_fight(sam: Parent) -> void:
 	_check("a long fight breaks something", game.messes.size() == 1)
 	await _shoot("fight")
 	sam.hold(Items.NONE)
-	_stand(sam, game.cats.fight, Vector3(0, 0, 0.8))
+	_stand(sam, game.cats.fight, _open_side(game.cats.fight) * 0.8)
 	await _wait(0.1)
 	await _press(KEY_E)
 	await _wait(1.3)
@@ -301,6 +315,55 @@ func _names() -> void:
 	main.choice = NightSetup.new()
 
 
+func _looks() -> void:
+	main.choice = NightSetup.new()
+	main._to_title()
+	await _wait(0.2)
+	main._looks_button.grab_focus()
+	await _press(KEY_ENTER)
+	_check("the looks screen opens", main._looks != null)
+	await _shoot("looks")
+	await _press(KEY_ENTER)
+	_check("Enter changes the first parent's skin", main.choice.parent_look(0).skin == 2)
+	# Skin, hair, hair color, face, shirt.
+	for i in 4:
+		await _press(KEY_DOWN)
+	await _press(KEY_ENTER)
+	_check("a shirt skips the other parent's color", main.choice.parent_look(0).shirt == 2)
+	main.choice.parent_looks[1] = {"skin": 5, "hair": 3, "face": 3, "hair_color": 1}
+	main.choice.cat_looks = [{"fur": 2, "pattern": 4, "marks": 2, "collar": 1}, {"fur": 3, "pattern": 2, "marks": 2, "collar": 2}] as Array[Dictionary]
+	main._looks.refresh()
+	await _wait(0.2)
+	await _shoot("looks_changed")
+	await _press(KEY_ESCAPE)
+	_check("Esc goes back to the title", main._looks == null and main._looks_button.has_focus())
+	main.play()
+	var game: Game = main.game
+	await _wait(0.2)
+	_check("the night uses the looks", game.parents[0].color == Looks.SHIRTS[2])
+	_check("the baby takes after both", Items.baby_skin.is_equal_approx(Looks.SKINS[2].lerp(Looks.SKINS[5], 0.5)))
+	await _shoot("looks_night")
+	main._to_title()
+	main._show_looks()
+	for i in 20:
+		main._looks.surprise()
+		if main.choice.parent_look(0).shirt == main.choice.parent_look(1).shirt:
+			_check("surprises keep the shirts apart", false)
+	await _wait(0.1)
+	await _shoot("looks_surprise")
+	main.choice.parent_looks[1].nurses = 1
+	main._looks.usual()
+	_check("who can breastfeed isn't left to chance or reset", main.choice.nurses(0) and main.choice.nurses(1))
+	_check("the usual looks come back", main.choice.parent_look(0) == Looks.usual_parent(0, "mom"))
+	_check("a broken save is ignored", Looks.cleaned({"skin": 99, "hair": "x", "face": 1}, false) == {"face": 1})
+	main.choice.cat_looks = [{"pattern": 1, "fur": 5}, {"pattern": 3, "fur": 2, "marks": 4, "collar": 3}] as Array[Dictionary]
+	main.choice.parent_looks = [{"hair": 4, "face": 1}, {"hair": 3, "hair_color": 5}] as Array[Dictionary]
+	main._looks.refresh()
+	await _wait(0.2)
+	await _shoot("looks_more")
+	main.choice = NightSetup.new()
+
+
 func _solo() -> void:
 	main.choice.one_player = true
 	main.play()
@@ -347,6 +410,65 @@ func _breastfeeding() -> void:
 	await _shoot("nursing")
 	await _wait(Parent.NURSE_TIME)
 	_check("and the baby is fed", not game.chores.active("feed") and game.score > 0)
+
+
+func _tracking() -> void:
+	main.choice = NightSetup.new()
+	main.play()
+	var game: Game = main.game
+	game.cats._next_prowl = INF
+	game.chores._opened = Chores.OPENING.size()
+	game.chores._next = INF
+	var sam: Parent = game.parents[0]
+	for type: String in ["feed", "laundry", "diaper", "litter", "cats"]:
+		game.chores.add(type)
+	_check("every chore starts at its first step", ["feed", "laundry", "diaper", "litter", "cats"].all(func(type: String) -> bool: return game.chores.step(type) == 0))
+	var seen: Array[int] = []
+	for item: int in [Items.BOTTLE, Items.COLD_BOTTLE, Items.WARM_BOTTLE]:
+		sam.hold(item)
+		seen.append(game.chores.step("feed"))
+	_check("the bottle's steps are tracked", str(seen) == "[1, 2, 3]")
+	sam.hold(Items.NONE)
+	var washer := game.station("washer")
+	var warmer := game.station("warmer")
+	washer._set_item(Items.DIRTY_LAUNDRY)
+	warmer._set_item(Items.COLD_BOTTLE)
+	warmer.timer = 0.0
+	game.baby.move_to(game.station("table"))
+	game.hug_wait = 20.0
+	await _wait(3.0)
+	_check("the warmer and washer show progress", warmer.progress() > 0.4 and washer.progress() > 0.2)
+	_check("so do the laundry and the diaper", game.chores.step("laundry") == 1 and game.chores.step("diaper") == 1)
+	await _shoot("tracking")
+	game.cats._next = 0.0
+	for i in 200:
+		if game.cats.fight:
+			break
+		await _wait(0.1)
+	sam.stress = 99.9
+	await _wait(2.0)
+	_check("a fight and a burnout count down", game.cats.fight.time_left() < 0.9 and sam.recovery() > 0.1)
+	await _shoot("tracking_fight")
+
+
+func _any_parent_nurses() -> void:
+	main.choice = NightSetup.new()
+	main.choice.family = 2
+	main.choice.breastfeeding = true
+	_check("two dads start with formula", not main.choice.breastfeeds())
+	main.choice.parent_looks[1] = {"nurses": 1} as Dictionary
+	main.play()
+	var game: Game = main.game
+	game.chores.add("feed")
+	game.baby.move_to(game.parents[0])
+	_check("the one who can't is told so", not game.station("sofa").offer(game.parents[0]).ok)
+	game.baby.move_to(game.parents[1])
+	_check("a dad who can breastfeeds", game.station("sofa").offer(game.parents[1]).text == "Breastfeed")
+	main.choice = NightSetup.new()
+	main.choice.breastfeeding = true
+	main.choice.parent_looks[0] = {"nurses": 0} as Dictionary
+	_check("and a mom can choose not to", not main.choice.breastfeeds())
+	main.choice = NightSetup.new()
 
 
 func _lone_parent() -> void:
@@ -511,6 +633,14 @@ func _stick(pad: int, axis: JoyAxis, value: float) -> void:
 	event.axis = axis
 	event.axis_value = value
 	Input.parse_input_event(event)
+
+
+## Towards a floor cell next to a thing, so nobody is put inside furniture.
+func _open_side(thing: Node3D) -> Vector3:
+	for side: Vector2i in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]:
+		if House.is_floor(House.to_cell(thing.position) + side):
+			return Vector3(side.x, 0, side.y)
+	return Vector3.BACK
 
 
 func _stand(p: Parent, thing: Node3D, offset: Vector3) -> void:
