@@ -4,6 +4,8 @@ extends Control
 
 const WAYS := ["together", "alone", "online"]
 
+## One button for each Level.
+var shifts: Array[Button] = []
 var ways := {}
 var family_button: Button
 ## The column that has to fit the screen.
@@ -33,8 +35,10 @@ func setup(main: Node, choice: NightSetup) -> void:
 	column.offset_right = 436
 	var logo := _say(column, "Two Tired", 84, Hud.PAPER)
 	logo.add_theme_font_override("font", Hud.bolder(get_theme_default_font(), 700))
-	_say(column, "One newborn. Two cats. Eight hours until morning.", 16, Color("cfc4ee"))
-	_gap(column, 8)
+	_say(column, "One newborn. Two cats. One nine to five." if choice.by_day() else "One newborn. Two cats. Eight hours until morning.", 16, Color("cfc4ee"))
+	_gap(column, 2)
+	_pick_shift(choice)
+	_gap(column, 2)
 	var lone := choice.is_lone()
 	# Two people can't share one phone's buttons.
 	var stuck := Touch.on and Controls.pads().is_empty()
@@ -79,6 +83,25 @@ func setup(main: Node, choice: NightSetup) -> void:
 	last.focus_neighbor_bottom = last.get_path_to(row.get_child(0))
 	for button: Button in row.get_children().slice(0, row.columns):
 		button.focus_neighbor_top = button.get_path_to(last)
+
+
+## Night or day. The picture and the line above change with it.
+func _pick_shift(choice: NightSetup) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	column.add_child(row)
+	for level in Level.COUNT:
+		var chosen := choice.level == level
+		var button := _small(row, ["Night shift", "Day shift"][level], func() -> void:
+			choice.level = level
+			_main.game.posing = false
+			_main._show_title()
+			_main._title.shifts[level].grab_focus())
+		if chosen:
+			button.add_theme_stylebox_override("normal", _plate(Hud.PAPER))
+			button.add_theme_stylebox_override("hover", _plate(Hud.PAPER))
+			button.add_theme_color_override("font_color", Hud.INK)
+		shifts.append(button)
 
 
 func focus_way(way: String) -> void:
@@ -177,6 +200,8 @@ func _family(choice: NightSetup) -> void:
 	family_button.custom_minimum_size.x = 340
 	for key: String in ways:
 		ways[key].focus_neighbor_right = ways[key].get_path_to(family_button)
+	for shift in shifts:
+		shift.focus_neighbor_bottom = shift.get_path_to(column.get_child(shift.get_parent().get_index() + 2))
 	family_button.focus_neighbor_left = family_button.get_path_to(ways.alone)
 
 

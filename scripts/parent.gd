@@ -13,6 +13,7 @@ const AFTER_BURNOUT := 55.0
 const FRAZZLED := 70.0
 const HUG_RELIEF := 12.0
 const ROCK_TIME := 5.0
+const EAT_TIME := 4.0
 const NURSE_TIME := 10.0
 const NURSE_RELIEF := 2.0
 ## Fresh from the bathroom, stress climbs at this rate for a while.
@@ -51,7 +52,7 @@ var work_total := 0.0
 var work_text := ""
 var seat: Station
 ## Time spent on what the seat is for: baby care ("feed", "burp" or "cuddle")
-## or the bathroom ("tub" or "toilet").
+## the bathroom ("tub" or "toilet"), or a meal ("eat").
 var care := ""
 var care_time := 0.0
 var stats := {"chores": 0, "fights": 0, "burnouts": 0}
@@ -292,6 +293,8 @@ func _interact() -> void:
 	work_text = target_offer.text
 	work_total = target_offer.work
 	work_left = work_total
+	if target is Station and target.kind == "desk":
+		work_total = Station.DESK_TIME
 	if target is Station:
 		target.user = self
 
@@ -312,7 +315,10 @@ func _work(delta: float) -> void:
 	if not target_offer or not target_offer.ok or target_offer.text != work_text or not near:
 		_stop_work()
 		return
-	work_left -= delta * (0.75 if stress > FRAZZLED else 1.0)
+	var pace := delta * (0.75 if stress > FRAZZLED else 1.0)
+	work_left -= pace
+	if target is Station and target.kind == "desk":
+		target.timer += pace
 	if work_left <= 0.0:
 		var act := target_offer.act
 		_stop_work()
@@ -350,6 +356,13 @@ func _rest(delta: float) -> void:
 		if not care and seat.kind != "rocker":
 			_get_up()
 			return
+	elif held == Items.MEAL:
+		care = "eat"
+		care_time += delta
+		if care_time >= EAT_TIME:
+			care = ""
+			hold(Items.NONE)
+			game.chores.complete("cook", self, "Yum!")
 	elif Station.VISIT.has(seat.kind):
 		care = seat.kind
 		care_time += delta
@@ -399,10 +412,10 @@ func _care_for_baby(delta: float) -> void:
 
 
 func _care_total() -> float:
-	return Station.VISIT.get(care, {"feed": NURSE_TIME, "burp": Baby.BURP_TIME}.get(care, ROCK_TIME))
+	return Station.VISIT.get(care, {"feed": NURSE_TIME, "burp": Baby.BURP_TIME, "eat": EAT_TIME}.get(care, ROCK_TIME))
 
 
-## 0..1 while nursing, burping or rocking the baby or in the bathroom, or -1.
+## 0..1 while nursing, burping or rocking the baby, eating or in the bathroom, or -1.
 func care_progress() -> float:
 	return care_time / _care_total() if state == State.RESTING and care else -1.0
 

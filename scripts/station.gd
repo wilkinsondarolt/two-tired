@@ -7,6 +7,13 @@ const WARM_TIME := 6.0
 const SPOIL_TIME := 12.0
 const WASH_TIME := 10.0
 const DRY_TIME := 10.0
+const COOK_TIME := 9.0
+const BURN_TIME := 14.0
+## How long the computer needs somebody. It keeps what is done so far.
+const DESK_TIME := 10.0
+## What a cat on the keyboard undoes.
+const TYPO_TIME := 4.0
+const PLAY_TIME := 5.0
 const BOTTLES := 2
 ## One dish per cat, one bit each.
 const FULL_BOWL := 3
@@ -79,6 +86,10 @@ func _physics_process(delta: float) -> void:
 		rotation.x = lerp_angle(rotation.x, sway(), minf(1.0, delta * 12.0))
 	elif kind == "warmer" and item != Items.NONE:
 		_run_warmer(delta)
+	elif kind == "stove" and item != Items.NONE:
+		_cook(delta)
+	elif kind == "desk":
+		_show_work()
 	elif kind == "washer" and item == Items.DIRTY_LAUNDRY:
 		timer += delta
 		if _drum:
@@ -125,6 +136,39 @@ func _run_warmer(delta: float) -> void:
 		game.hud.popup(global_position, "Spoiled!", Hud.RED)
 
 
+func _cook(delta: float) -> void:
+	timer += delta
+	if item == Items.GROCERIES:
+		# The lid rattles.
+		_drum.position.y = 0.21 + absf(sin(game.clock * 14.0)) * 0.025
+		_drum.rotation.z = sin(game.clock * 11.0) * 0.05
+	if game.puppet:
+		return
+	if item == Items.GROCERIES and timer >= COOK_TIME:
+		_set_item(Items.MEAL)
+		game.sfx.play("ding")
+	elif item == Items.MEAL and timer >= COOK_TIME + BURN_TIME:
+		_set_item(Items.BURNT_MEAL)
+		game.sfx.play("late")
+		game.hud.popup(global_position, "Burnt!", Hud.RED)
+
+
+## The screen is lit while there is work, with a line for every bit done.
+func _show_work() -> void:
+	# Online guests hear about the timer only now and then.
+	if game.puppet and user:
+		timer += get_physics_process_delta_time()
+	var on := game.chores.active("work")
+	var screen: StandardMaterial3D = _light.material_override
+	screen.albedo_color = Color("4f8fc9") if on else Color("2c2433")
+	screen.emission = Color("4f8fc9")
+	screen.emission_enabled = on
+	screen.emission_energy_multiplier = 0.5
+	var lines := _drum.get_children()
+	for i in lines.size():
+		lines[i].visible = on and timer / DESK_TIME >= float(i) / lines.size()
+
+
 func offer(p: Parent) -> Offer:
 	if user and user != p:
 		return Offer.no("Taken")
@@ -137,6 +181,38 @@ func offer(p: Parent) -> Offer:
 	match kind:
 		"crib", "table":
 			return _baby_spot(p)
+		"mat":
+			if game.baby.place != self and not game.chores.active("tummy"):
+				return null
+			return _baby_spot(p)
+		"door":
+			if stock > 0:
+				return Offer.yes("Take the package", _change_stock.bind(p, -1, Items.PARCEL)) if p.held == Items.NONE else Offer.no("Hands full")
+			if p.held == Items.PARCEL:
+				return Offer.yes("Put it back", _change_stock.bind(p, 1, Items.NONE))
+		"fridge":
+			if p.held == Items.GROCERIES:
+				return Offer.yes("Put it back", p.hold.bind(Items.NONE))
+			if p.held == Items.NONE and game.chores.active("cook") and not game.around(Items.MEAL) and not game.around(Items.GROCERIES):
+				return Offer.yes("Take ingredients", p.hold.bind(Items.GROCERIES))
+		"stove":
+			if p.held == Items.GROCERIES and item == Items.NONE:
+				return Offer.yes("Start cooking", _put.bind(p))
+			if item == Items.GROCERIES:
+				return Offer.no("Still cooking")
+			if p.held == Items.NONE and item != Items.NONE:
+				return Offer.yes("Take the meal", _take.bind(p))
+			if item == Items.NONE and game.chores.active("cook"):
+				return Offer.no("Needs ingredients")
+		"desk":
+			# Not from the doorway behind it, where you would be in the way.
+			if not game.chores.active("work") or p.position.z < position.z - 0.5:
+				return null
+			if p.held == Items.BABY:
+				return Offer.no("Not with the baby!")
+			if p.held != Items.NONE:
+				return Offer.no("Hands full")
+			return Offer.yes("Work", _finish_work.bind(p), DESK_TIME - timer)
 		"rocker", "bed", "sofa":
 			return _seat(p)
 		"toilet", "tub":
@@ -180,12 +256,14 @@ func offer(p: Parent) -> Offer:
 				return Offer.yes("Take a diaper", p.hold.bind(Items.DIAPER))
 			if p.held == Items.DIAPER:
 				return Offer.yes("Put it back", p.hold.bind(Items.NONE))
+			if p.held == Items.DIAPER_PACK:
+				return Offer.yes("Stock the shelf", _unpack.bind(p), 1.2)
 		"bin":
 			if p.held == Items.LITTER:
 				return Offer.yes("Throw it away", _bin_litter.bind(p))
 			if p.held == Items.DUSTPAN:
 				return Offer.yes("Empty the dustpan", _bin_sweepings.bind(p))
-			if p.held in [Items.DIAPER, Items.DIRTY_DIAPER, Items.CAT_FOOD]:
+			if p.held in [Items.DIAPER, Items.DIRTY_DIAPER, Items.CAT_FOOD, Items.GROCERIES, Items.MEAL, Items.BURNT_MEAL]:
 				return Offer.yes("Throw it away", p.hold.bind(Items.NONE))
 		"cat_food":
 			if p.held == Items.NONE:
@@ -241,6 +319,8 @@ func _baby_spot(p: Parent) -> Offer:
 		if kind == "table" and p.held == Items.DIAPER:
 			return Offer.no("Bring the baby here")
 		return null
+	if kind == "mat" and p.held == Items.NONE and game.chores.active("tummy"):
+		return Offer.yes("Play with the baby", _played.bind(p), PLAY_TIME)
 	if p.held == Items.NONE:
 		return Offer.yes("Pick up the baby", baby.move_to.bind(p))
 	if kind == "table" and p.held == Items.DIAPER:
@@ -257,6 +337,8 @@ func _seat(p: Parent) -> Offer:
 		if kind == "rocker":
 			return Offer.yes("Rock the baby", p.rest_at.bind(self))
 		return Offer.no("Not with the baby!")
+	if p.held == Items.MEAL and kind == "sofa":
+		return Offer.yes("Eat", p.rest_at.bind(self))
 	if p.held != Items.NONE:
 		return Offer.no("Hands full")
 	var label: String = {"bed": "Take a nap", "sofa": "Sit down", "rocker": "Sit down"}[kind]
@@ -278,9 +360,35 @@ func _counter(p: Parent) -> Offer:
 		return Offer.no("Not on the counter!")
 	if p.held != Items.NONE and item == Items.NONE:
 		return Offer.yes("Put down", _put.bind(p))
+	if p.held == Items.NONE and item == Items.PARCEL:
+		return Offer.yes("Open the package", _open.bind(p), 2.0)
 	if p.held == Items.NONE and item != Items.NONE:
 		return Offer.yes("Pick up", _take.bind(p))
 	return null
+
+
+func _open(p: Parent) -> void:
+	_set_item(Items.NONE)
+	p.hold(Items.DIAPER_PACK)
+
+
+func _unpack(p: Parent) -> void:
+	p.hold(Items.NONE)
+	game.chores.complete("parcel", p)
+
+
+func _played(p: Parent) -> void:
+	game.chores.complete("tummy", p, "Giggles!")
+
+
+func _finish_work(p: Parent) -> void:
+	timer = 0.0
+	game.chores.complete("work", p, "Sent!")
+
+
+func deliver() -> void:
+	stock = 1
+	_refresh()
 
 
 func _put(p: Parent) -> void:
@@ -363,6 +471,8 @@ func loose() -> int:
 	match kind:
 		"counter", "warmer":
 			return item
+		"stove":
+			return item if item != Items.GROCERIES else Items.NONE
 		"rack":
 			return Items.BOTTLE if stock > 0 and game.night_setup.uses_bottles() else Items.NONE
 		"diapers":
@@ -372,6 +482,12 @@ func loose() -> int:
 		"formula":
 			return Items.FORMULA
 	return Items.NONE
+
+
+## Whether a cat would climb up here: for something to push, or for the
+## keyboard while there is work on the computer.
+func tempting() -> bool:
+	return loose() != Items.NONE or kind == "desk" and game.chores.active("work")
 
 
 ## The side it faces, where a cat climbs up and pushes things off.
@@ -407,6 +523,13 @@ func stop_pushing() -> void:
 
 
 func knock_off() -> void:
+	if kind == "desk":
+		stop_pushing()
+		timer = maxf(0.0, timer - TYPO_TIME)
+		game.sfx.play("no")
+		# What the cat had to say.
+		game.hud.popup(global_position, "asdfghjkl", Hud.INK)
+		return
 	var falling := loose()
 	var node := _loose_node()
 	var from := node.global_position if node else global_position + item_spot()
@@ -425,23 +548,25 @@ func _set_item(value: int) -> void:
 	if _item_node:
 		_item_node.queue_free()
 		_item_node = null
-	if kind == "dryer":
+	if kind in ["dryer", "stove"]:
 		_refresh()
-	elif item != Items.NONE and kind != "washer":
+	if item != Items.NONE and not kind in ["washer", "dryer"] and not (kind == "stove" and item == Items.GROCERIES):
 		_item_node = Items.build(item)
 		_item_node.position = item_spot()
 		add_child(_item_node)
 	if _light:
-		var glow := Color("ff8e5c") if item == Items.COLD_BOTTLE else Color("6fd08c")
+		var glow := Color("ff8e5c") if item in [Items.COLD_BOTTLE, Items.GROCERIES] else Color("6fd08c")
 		_light.material_override = Props.mat(glow if item != Items.NONE else Color("5b5566"), 1.5 if item != Items.NONE else 0.0)
 
 
 func _refresh() -> void:
-	if kind in ["rack", "hamper"]:
+	if kind in ["rack", "hamper", "door"]:
 		for i in _props.size():
 			_props[i].visible = i < stock
 	elif kind == "dryer":
 		_props[0].visible = item != Items.NONE
+	elif kind == "stove":
+		_props[0].visible = item == Items.GROCERIES
 	elif kind == "bowl":
 		for i in _props.size():
 			_props[i].visible = stock & (1 << i) != 0
@@ -457,10 +582,10 @@ func item_spot() -> Vector3:
 
 ## Where the baby lies on this station.
 func baby_spot() -> Vector3:
-	return global_position + Vector3(0, 0.52 if kind == "crib" else 0.9, 0)
+	return global_position + Vector3(0, {"crib": 0.52, "mat": 0.08}.get(kind, 0.9), 0)
 
 
-## 0..1 while a machine runs, or -1.
+## 0..1 while a machine runs or work waits half done, or -1.
 func progress() -> float:
 	if kind == "warmer" and item == Items.COLD_BOTTLE:
 		return timer / WARM_TIME
@@ -468,11 +593,17 @@ func progress() -> float:
 		return timer / WASH_TIME
 	if kind == "dryer" and item == Items.WET_LAUNDRY:
 		return timer / DRY_TIME
+	if kind == "stove" and item == Items.GROCERIES:
+		return timer / COOK_TIME
+	if kind == "desk" and timer > 0.0 and not user:
+		return timer / DESK_TIME
 	return -1.0
 
 
-## 0..1 as a warm bottle gets closer to spoiling, or -1.
+## 0..1 as a warm bottle gets closer to spoiling, or a meal to burning, or -1.
 func danger() -> float:
 	if kind == "warmer" and item == Items.WARM_BOTTLE:
 		return (timer - WARM_TIME) / SPOIL_TIME
+	if kind == "stove" and item == Items.MEAL:
+		return (timer - COOK_TIME) / BURN_TIME
 	return -1.0

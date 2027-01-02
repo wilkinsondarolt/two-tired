@@ -20,6 +20,8 @@ const CAT_IDEAS: Array[String] = ["Mango", "Pixel", "Biscuit", "Noodle", "Olive"
 const NAME_LENGTH := 10
 const SAVE := "user://names.cfg"
 
+## Level.NIGHT or Level.DAY.
+var level := Level.NIGHT
 var family := 0
 ## One player looking after both parents, switching between them.
 var one_player := false
@@ -56,6 +58,7 @@ func cat_look(i: int) -> Dictionary:
 func save_family() -> void:
 	var file := ConfigFile.new()
 	file.set_value("family", "kind", family)
+	file.set_value("family", "level", level)
 	file.set_value("family", "feeding", feeding)
 	for i in 2:
 		file.set_value("parents", str(i), parent_name(i))
@@ -70,6 +73,7 @@ func load_family() -> void:
 	if file.load(SAVE) != OK:
 		return
 	family = clampi(int(file.get_value("family", "kind", 0)), 0, FAMILIES.size() - 1)
+	level = clampi(int(file.get_value("family", "level", 0)), 0, Level.COUNT - 1)
 	feeding = clampi(int(file.get_value("family", "feeding", 0)), 0, Feeding.size() - 1) as Feeding
 	for i in 2:
 		parent_names[i] = str(file.get_value("parents", str(i), PARENT_NAMES[i])).left(NAME_LENGTH)
@@ -80,7 +84,7 @@ func load_family() -> void:
 
 ## The family as plain data, for the other player's game.
 func packed() -> Dictionary:
-	return {"family": family, "feeding": feeding, "parents": parent_names, "cats": cat_names,
+	return {"level": level, "family": family, "feeding": feeding, "parents": parent_names, "cats": cat_names,
 		"parent_looks": parent_looks, "cat_looks": cat_looks}
 
 
@@ -88,6 +92,7 @@ static func unpacked(from: Dictionary) -> NightSetup:
 	var night := NightSetup.new()
 	night.online = true
 	night.family = clampi(int(from.get("family", 0)), 0, FAMILIES.size() - 1)
+	night.level = clampi(int(from.get("level", 0)), 0, Level.COUNT - 1)
 	night.feeding = clampi(int(from.get("feeding", 0)), 0, Feeding.size() - 1) as Feeding
 	for i in 2:
 		night.parent_names[i] = str(from.parents[i]).left(NAME_LENGTH)
@@ -95,6 +100,10 @@ static func unpacked(from: Dictionary) -> NightSetup:
 		night.parent_looks[i] = Looks.cleaned(from.parent_looks[i], false)
 		night.cat_looks[i] = Looks.cleaned(from.cat_looks[i], true)
 	return night
+
+
+func by_day() -> bool:
+	return level == Level.DAY
 
 
 func parents() -> Array:

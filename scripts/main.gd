@@ -362,7 +362,7 @@ func _on_line_failed(why: String) -> void:
 	if game.running and game.seat == 0:
 		game.play_alone()
 		game.hud.notice = ""
-		_pause("Connection lost", false, "You can finish the night with both parents.")
+		_pause("Connection lost", false, "You can carry on with both parents.")
 	elif game.puppet or _lobby:
 		_resume()
 		_show_online(why)
@@ -379,7 +379,7 @@ func _pause(title := "Paused", tell := true, line := "The baby isn't.") -> void:
 	_say(box, line, 18, Hud.MUTED)
 	_button(box, "Keep going", _keep_going, true).grab_focus()
 	if not game.puppet:
-		_button(box, "Start the night over", play)
+		_button(box, "Start over", play)
 	if offers_fullscreen():
 		_button(box, "Full screen", toggle_fullscreen)
 	_button(box, "Back to title", _to_title)
@@ -504,7 +504,7 @@ func _look_button(box: Container, night: NightSetup, who: int, is_cat: bool, act
 
 func _show_help() -> void:
 	var box := _open("How to play", 760, 18)
-	var end := "A second burnout ends the night." if choice.is_lone() else "If you both burn out at once, the night is over."
+	var end := "A second burnout and it's over." if choice.is_lone() else "If you both burn out at once, it's over."
 	_say(box, "Clear the to-do list and stop the cat fights before they break something.", 18)
 	var stress := "Stress always climbs. Nap or sit down before it gets you." if choice.is_lone() else "Stress always climbs. Nap, sit down or hug each other before it gets you."
 	_say(box, tr(stress) + " " + tr(end), 18)
@@ -540,7 +540,7 @@ func _show_room() -> void:
 		_label(box, " ".join(online.code.split("")), 64, Hud.INK)
 		_label(box, tr("%s is here. You are %s.") % [choice.parent_name(1), choice.parent_name(0)] if online.together else "Give this code to the other player. They pick Online, then Join a room.", 17, Hud.MUTED)
 	if online.together:
-		_button(box, "Start the night", play, true).grab_focus()
+		_button(box, "Start the day" if choice.by_day() else "Start the night", play, true).grab_focus()
 	var back := _button(box, "Close the room", _show_online)
 	if not online.together:
 		back.grab_focus()
@@ -584,7 +584,7 @@ func _show_wait() -> void:
 	_back = _show_online
 	if online.together:
 		var who := tr("the second parent") if not _host_family else _host_family.parent_name(1)
-		_say(box, tr("You play %s. The night starts when the other player is ready.") % who, 18, Hud.MUTED)
+		_say(box, tr("You play %s. It starts when the other player is ready.") % who, 18, Hud.MUTED)
 	var first: Button
 	# An older game on the other side doesn't say who the family is.
 	if online.together and _host_family:
@@ -613,7 +613,7 @@ func _outline() -> StyleBoxFlat:
 
 
 func _show_results(result: Dictionary) -> void:
-	var title := "You made it to morning"
+	var title := "You made it to five o'clock" if game.night_setup.by_day() else "You made it to morning"
 	if result.collapsed:
 		title = "You burned out" if choice.is_lone() else "You both burned out"
 	var box := _open(title, 600)
@@ -633,7 +633,7 @@ func _show_results(result: Dictionary) -> void:
 	await get_tree().create_timer(0.8).timeout
 	if is_instance_valid(box) and not box.is_queued_for_deletion() and not game.running:
 		if game.puppet:
-			_label(box, tr("%s can start another night.") % _far_name(), 17, Hud.MUTED)
+			_label(box, tr("%s can start another round.") % _far_name(), 17, Hud.MUTED)
 			_button(box, "Change look", _show_my_look)
 		else:
 			_button(box, "Play again", play, true).grab_focus()

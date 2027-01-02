@@ -1,11 +1,12 @@
 # Two Tired
 
-A couch co-op game about parents, one newborn and two cats. Get through one night: clear the to-do list, stop the cat fights, and rest before the stress gets you.
+A couch co-op game about parents, one newborn and two cats. Get through the night shift or the day shift: clear the to-do list, stop the cat fights, and rest before the stress gets you.
 
 Made with Godot 4.8. The models and sounds are generated in code, so there are no assets to import except the font (Fredoka, OFL licence in `fonts/`).
 
-## Pick your night
+## Pick your shift
 
+- **Night or day:** the night runs from ten until six. The day runs from nine to five and adds tummy time, a package at the door and work on the computer. Pick one on the title screen.
 - **Family:** mom and dad, two moms, two dads, solo mom or solo dad.
 - **Names and looks:** rename the parents and the cats under Our family on the title screen, and press Change look to dress each one. The game remembers them.
 - **Players:** two on this screen, on your own switching between both parents, or two online. Each is a button on the title screen.
@@ -49,12 +50,17 @@ Each card on the to-do list shows its next step in bold, and everything on a tim
 | Rock to sleep | Carry the baby to the rocking chair, sit, and stay 5 seconds |
 | Laundry | Basket, washer, dryer, wardrobe. Washing and drying take 10 seconds each. |
 | Feed the cats | Cat food, bowl. It comes up once both cats have emptied their dish. Hungry cats fight sooner. |
+| Cook a meal (a snack at night) | Ingredients from the fridge, stove (9 seconds; it burns if forgotten), then eat it on the sofa, which also calms you down |
+| Tummy time (day) | Lay the baby on the play mat in the nursery, then play for 5 seconds |
+| Get the package (day) | The doorbell rings: take it from the front door, open it on a counter, and put the diapers on the shelf |
+| Get some work done (day) | 10 seconds at the computer in the living room. It keeps what is done, so you can leave and come back. |
 | Scoop the litter | Both litter boxes, then a bin. One bag holds both. It comes up once each cat has used its box. |
 
 - **Late chores** cost points and stay on the list. The baby starts crying when a baby chore is running out.
 - **Cat fights** stress everyone. Leave one too long and something breaks, which also wakes the baby.
-- **Cats climb** onto the kitchen counters, the bottle rack and warmer, and the formula, cat food and diaper shelves, and push things off. A tag with the cat's name shows how long you have; press Use there to shoo it, even with full hands. Fallen bottles and laundry have to be washed again, and cat food and formula spill into a mess. Sweep it up and empty the dustpan in a bin. Counters with nothing on them are safe.
-- **Cats nap** on the sofa or the bed now and then. Nothing gets pushed and nobody fights while one sleeps. Use wakes it if you want the spot.
+- **Cats climb** onto the kitchen counters, the bottle rack and warmer, and the formula, cat food and diaper shelves, and push things off. A tag with the cat's name shows how long you have; press Use there to shoo it, even with full hands. Fallen bottles and laundry have to be washed again, and cat food and formula spill into a mess. Sweep it up and empty the dustpan in a bin. Counters with nothing on them are safe. While there is work to do they also walk on the keyboard, which undoes some of it. Both cats can be up to something at once.
+- **Zoomies:** now and then a cat races around the house, startles whoever it runs past, and goes straight for something to push.
+- **Cats nap** on the sofa or the bed now and then. The other one may not, but nobody fights while one sleeps. Use wakes it if you want the spot.
 - **Stress** always climbs, faster with crying, fights and late chores. Nap (bed), sit (sofa, rocking chair), use the bathroom, or hug with empty hands. Crying and fights halve the rest you get, unless you are holding the baby.
 - **The bathroom** is off the bedroom, and no noise gets in. A bath (6 seconds) calms you down and leaves you fresh for 40 seconds, the washbasin for 15: while fresh, stress climbs half as fast. The toilet is the quickest way to calm down, then takes 40 seconds to refill.
 - **Burning out** knocks a parent out for 7 seconds and costs 40 points. The other parent can take the baby from them. Both out at once ends the night.
@@ -64,8 +70,9 @@ Each card on the to-do list shows its next step in bold, and everything on a tim
 - Level layout: the text map in `scripts/house.gd`
 - Skins, hair, shirts and cat coats: `scripts/looks.gd`
 - Words: the game is written in English, and `scripts/lang.gd` holds the Portuguese for each line. The controls test fails when one is missing.
+- The two shifts, with their hours, opening chores and stars: `scripts/level.gd`
 - Chores, timers and points: `scripts/chores.gd`
-- Night length, stars and stress rates: `scripts/game.gd`
+- Shift length and stress rates: `scripts/game.gd`
 - Cat fights and how often the cats climb: `scripts/cats.gd`; how long they take to push something off: `scripts/cat.gd`
 - What each piece of furniture does: `offer()` in `scripts/station.gd`
 
@@ -98,4 +105,4 @@ For itch.io, zip the contents of `build/web` (with `index.html` at the top of th
     tests/online.sh
     cd server && npm test
 
-The first sends key and gamepad presses and checks the result; `--only=looks,tracking` runs just those parts. The second has bots play a full night and prints the score; add `--family=N`, `--breastfeed`, `--both`, `--solo` (one player, switching), `--lazy` (never rest) or `--idle` to compare balance. The third plays a night between two copies of the game through a local relay, and the last tests the relay itself; both need `npm install` in `server/`.
+The first sends key and gamepad presses and checks the result; `--only=looks,tracking` runs just those parts. The second has bots play a full night and prints the score; add `--day`, `--family=N`, `--breastfeed`, `--both`, `--solo` (one player, switching), `--lazy` (never rest) or `--idle` to compare balance. The third plays a night between two copies of the game through a local relay, and the last tests the relay itself; both need `npm install` in `server/`.

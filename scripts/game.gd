@@ -1,11 +1,10 @@
 class_name Game
 extends Node3D
-## One night with the baby. Owns the level and the rules the pieces share.
+## One night, or one day, with the baby. Owns the level and the rules the pieces share.
 
 signal finished(result: Dictionary)
 
 const NIGHT := 240.0
-const STARS: Array[int] = [200, 375, 550]
 ## One person doing two jobs gets slower chores and cats, and lower goals.
 const SOLO_EASE := 1.35
 ## A solo parent gets a smaller break, the goals of a couple, and more stress.
@@ -91,6 +90,7 @@ func _ready() -> void:
 	hud.game = self
 	layer.add_child(hud)
 	_set_daylight(0.0)
+	sfx.by_day(night_setup.by_day())
 
 
 func start() -> void:
@@ -110,8 +110,9 @@ func pose_family() -> void:
 	for p in parents:
 		p.rest_at(sofa[p.index])
 	baby.move_to(parents[0])
-	# It stands between them and the camera.
+	# These stand where the sofa goes.
 	station("plant").visible = false
+	station("desk").visible = false
 	var front: Vector3 = sofa[0].position
 	cats.pose([front + Vector3(-0.75, 0, 1.25), front + Vector3(1.9, 0, 0.9)])
 	camera.look_at_from_position(front + Vector3(-0.55, 2.9, 5.7), front + Vector3(-0.55, 0.55, 0))
@@ -186,6 +187,11 @@ func _build_stations() -> void:
 			world.add_child(s)
 			s.setup(self, House.KINDS[letter], cells)
 			stations.append(s)
+	# The front door is in a wall, so it isn't on the map.
+	var door := Station.new()
+	world.add_child(door)
+	door.setup(self, "door", [House.FRONT_DOOR])
+	stations.append(door)
 
 
 func _build_light() -> void:
@@ -230,9 +236,17 @@ func _fit_camera() -> void:
 		camera.fov = FOV
 
 
-## 0 is ten at night, 1 is six in the morning.
+## What the clock says, such as 13.5 for half past one.
+func hour() -> float:
+	return fmod(Level.STARTS[night_setup.level] + night() * Level.HOURS, 24.0)
+
+
+## From 0 at the start to 1 at the end.
 func _set_daylight(t: float) -> void:
-	House.set_clock(world, t)
+	House.set_clock(world, hour())
+	if night_setup.by_day():
+		_set_sunlight(t)
+		return
 	var dawn := smoothstep(0.62, 1.0, t)
 	var sky := Color("1d1f45").lerp(Color("e88f7a"), smoothstep(0.6, 0.85, t)).lerp(Color("bfe3f5"), smoothstep(0.85, 1.0, t))
 	_env.background_color = Color("17152b").lerp(Color("6d7fa8"), dawn)
@@ -246,6 +260,26 @@ func _set_daylight(t: float) -> void:
 		pane.material_override.albedo_color = sky
 		pane.material_override.emission = sky
 		pane.material_override.emission_energy_multiplier = lerpf(0.5, 1.1, dawn)
+
+
+## The sun crosses the house from one side to the other, low and warm at
+## both ends.
+func _set_sunlight(t: float) -> void:
+	var late := smoothstep(0.7, 1.0, t)
+	var low := maxf(1.0 - smoothstep(0.0, 0.25, t), late)
+	var sky := Color("a9dcf7").lerp(Color("ffd9a0"), late)
+	_env.background_color = Color("86a9c4").lerp(Color("a58f9c"), late)
+	_env.ambient_light_color = Color("fdf8f0").lerp(Color("ffe9d2"), low)
+	_env.ambient_light_energy = 0.44
+	_sun.rotation_degrees = Vector3(lerpf(-66, -46, low), lerpf(-58, 48, t), 0)
+	_sun.light_color = Color("fff8ea").lerp(Color("ffcf94"), low)
+	_sun.light_energy = lerpf(0.72, 0.66, low)
+	for lamp in _lamps:
+		lamp.light_energy = 0.0
+	for pane in _windows:
+		pane.material_override.albedo_color = sky
+		pane.material_override.emission = sky
+		pane.material_override.emission_energy_multiplier = 0.35
 
 
 func _physics_process(delta: float) -> void:
@@ -273,11 +307,10 @@ func partner(p: Parent) -> Parent:
 
 
 func star_goals() -> Array[int]:
-	if not solo:
-		return STARS
 	var goals: Array[int] = []
-	for goal in STARS:
-		goals.append(roundi(goal / SOLO_EASE / 5.0) * 5)
+	goals.assign(Level.STARS[night_setup.level])
+	if solo:
+		goals.assign(goals.map(func(goal: int) -> int: return roundi(goal / SOLO_EASE / 5.0) * 5))
 	return goals
 
 
@@ -326,6 +359,8 @@ func nearest_point(thing: Node3D, from: Vector3) -> Vector3:
 	var spot := thing.global_position
 	if thing is Station and thing.kind in ["bed", "tub"]:
 		spot.z = clampf(from.z, spot.z - 0.5, spot.z + 0.5)
+	elif thing is Station and thing.kind == "door":
+		spot.z += 0.5
 	elif thing is Station and thing.kind == "wardrobe":
 		spot.x = clampf(from.x, spot.x - 0.5, spot.x + 0.5)
 	spot.y = from.y

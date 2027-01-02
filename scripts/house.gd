@@ -6,7 +6,7 @@ class_name House
 ##   R  bottle rack   F  formula          H  bottle warmer   S  sink
 ##   A  cat food      o  cat bowl         K  counter         b  bin
 ##   U  laundry basket   W  washer        X  dryer            N  wardrobe (two cells)
-##   L  litter box
+##   L  litter box      E  stove           J  desk with a computer   G  play mat
 ##   Z  bed (one long station per side)   Y  sofa (one seat per cell)
 ##   t  toilet           s  washbasin     w  bathtub (one long station)
 ##   n  nightstand, P  plant, B  toys, I  fridge, V  TV (two cells), q  laundry sink (just furniture)
@@ -17,10 +17,10 @@ const MAP: Array[String] = [
 	"###################",
 	"#w.t#C.DTb#RFHSIA.#",
 	"#w..#.....#.......#",
-	"#..s#O....#..KKK..#",
-	"#...#B....#......b#",
+	"#..s#O....#..KEK..#",
+	"#...#BG...#......b#",
 	"##.####..##..#..###",
-	"#...NN#..P...#..WX#",
+	"#...NN#..PJ..#..WX#",
 	"#...........o#....#",
 	"#..ZZ.#Y....V#...U#",
 	"#.nZZn#Y....V#LL.q#",
@@ -34,6 +34,7 @@ const KINDS := {
 	"U": "hamper", "W": "washer", "X": "dryer", "N": "wardrobe", "L": "litter",
 	"Z": "bed", "Y": "sofa", "P": "plant", "B": "toys", "I": "fridge",
 	"t": "toilet", "s": "basin", "w": "tub", "V": "tv", "n": "nightstand", "q": "laundry_sink",
+	"E": "stove", "J": "desk", "G": "mat",
 }
 
 ## Floor colour per room: first matching rectangle wins.
@@ -282,9 +283,8 @@ static func _clock(root: Node3D, pos: Vector3) -> void:
 	Props.ball(clock, 0.03, Vector3(0, 0, 0.055), ink, Vector3(1, 1, 0.5))
 
 
-## Shows the time of night: 0 is ten in the evening, 1 is six in the morning.
-static func set_clock(root: Node3D, t: float) -> void:
-	var hours := 22.0 + t * 8.0
+## Puts the wall clock at an hour of the day.
+static func set_clock(root: Node3D, hours: float) -> void:
 	root.get_node("Clock/Hour").rotation.z = -TAU * fmod(hours / 12.0, 1.0)
 	root.get_node("Clock/Minute").rotation.z = -TAU * fmod(hours, 1.0)
 

@@ -107,6 +107,12 @@ func _run() -> void:
 	await _bathroom()
 	await _television()
 	await _baby_sleeps()
+	await _shift()
+	await _tummy()
+	await _package()
+	await _cooking()
+	await _desk()
+	await _wild_cats()
 	await _solo()
 	await _breastfeeding()
 	await _both_ways()
@@ -292,7 +298,7 @@ func _cat_errands() -> void:
 	var cats := game.cats._list
 	game.cats._next_prowl = INF
 	game.cats._next = INF
-	game.chores._opened = Chores.OPENING.size()
+	game.chores._opened = game.chores.opening().size()
 	game.chores._next = INF
 	var bowl := game.station("bowl")
 	cats[0].position = House.to_world(Vector2i(9, 7))
@@ -389,7 +395,7 @@ func _cat_nap() -> void:
 	var sam: Parent = game.parents[0]
 	game.cats._next_prowl = INF
 	game.cats._next = 99.0
-	game.chores._opened = Chores.OPENING.size()
+	game.chores._opened = game.chores.opening().size()
 	game.chores._next = INF
 	game.cats._next_nap = 0.0
 	_check("a cat picks the sofa or the bed for a nap", await _until(func() -> bool: return game.cats._list.any(func(each: Cat) -> bool: return each.napping())))
@@ -453,7 +459,7 @@ func _burping() -> void:
 	main.play()
 	var game: Game = main.game
 	game.cats._next_prowl = INF
-	game.chores._opened = Chores.OPENING.size()
+	game.chores._opened = game.chores.opening().size()
 	game.chores._next = INF
 	var sam: Parent = game.parents[0]
 	var crib := game.station("crib")
@@ -505,7 +511,7 @@ func _baby_sleeps() -> void:
 
 func _facing_the_room() -> void:
 	var stuck: Array = main.game.stations.filter(func(s: Station) -> bool:
-		return s.kind != "tub" and not House.is_floor(s.front_cell()))
+		return not s.kind in ["tub", "toys"] and not House.is_floor(s.front_cell()))
 	_check("no furniture faces a wall", stuck.is_empty())
 	_check("and the wardrobe shows its doors", main.game.station("wardrobe").edge() != Vector2i.UP)
 
@@ -518,7 +524,7 @@ func _easing() -> void:
 		main.choice.one_player = one_player
 		main.play()
 		var game: Game = main.game
-		game.chores._time = Chores.OPENING[0][0] + 0.1
+		game.chores._time = game.chores.opening()[0][0] + 0.1
 		game.chores._physics_process(0.0)
 		return [game.cats._next / Cats.FIRST_FIGHT, game.cats._next_prowl / Cats.FIRST_PROWL, game.chores._opened]
 	_check("two players get the night at full speed", waits.call(0, false) == [1.0, 1.0, 1])
@@ -563,11 +569,11 @@ func _leads(from: Rect2i, rooms: Array) -> bool:
 func _wall_clock() -> void:
 	var world: Node3D = main.game.world
 	var at := func(hand: String) -> Vector3: return Vector3.UP.rotated(Vector3.BACK, world.get_node("Clock/" + hand).rotation.z)
-	House.set_clock(world, 0.0)
+	House.set_clock(world, 22.0)
 	_check("the wall clock starts at ten", at.call("Hour").x < -0.8 and at.call("Hour").y > 0.4 and at.call("Minute").y > 0.99)
-	House.set_clock(world, 5.0 / 8.0)
+	House.set_clock(world, 3.0)
 	_check("says three at three", at.call("Hour").x > 0.99)
-	House.set_clock(world, 1.0)
+	House.set_clock(world, 6.0)
 	_check("and six in the morning", at.call("Hour").y < -0.99 and at.call("Minute").y > 0.99)
 
 
@@ -578,9 +584,199 @@ func _quiet_night() -> Game:
 	game.cats._next_prowl = INF
 	game.cats._next_nap = INF
 	game.cats._next = INF
-	game.chores._opened = Chores.OPENING.size()
+	game.chores._opened = game.chores.opening().size()
 	game.chores._next = INF
 	return game
+
+
+func _quiet_day() -> Game:
+	_quiet_night()
+	main.choice.level = Level.DAY
+	main.play()
+	var game: Game = main.game
+	game.cats._next_prowl = INF
+	game.cats._next_nap = INF
+	game.cats._next = INF
+	game.chores._opened = game.chores.opening().size()
+	game.chores._next = INF
+	return game
+
+
+func _shift() -> void:
+	main.choice = NightSetup.new()
+	main._to_title()
+	await _wait(0.1)
+	main._title.shifts[Level.DAY].grab_focus()
+	await _press(KEY_ENTER)
+	_check("the title switches to the day", main.choice.by_day() and main._title.shifts[Level.DAY].has_focus() and main.game.night_setup.by_day())
+	await _wait(0.3)
+	await _shoot("day_title")
+	await _press(KEY_DOWN)
+	_check("and leads down to the ways to play", main._title.ways.together.has_focus())
+	await _press(KEY_ENTER)
+	var game: Game = main.game
+	_check("the day starts at nine", game.running and is_equal_approx(floorf(game.hour()), 9.0))
+	game.elapsed = Game.NIGHT * 0.5
+	game._set_daylight(0.5)
+	_check("and is at one halfway", is_equal_approx(game.hour(), 13.0))
+	_check("with the lamps off", game._lamps.all(func(lamp: OmniLight3D) -> bool: return lamp.light_energy == 0.0))
+	_check("a day goes over the line", NightSetup.unpacked(main.choice.packed()).by_day())
+	for level in Level.COUNT:
+		main.choice.level = level
+		main.play()
+		game = main.game
+		var met := {}
+		for i in 300:
+			game.chores.list.clear()
+			game.chores._add_random()
+			for chore in game.chores.list:
+				met[chore.type] = true
+		_check("the right chores come up %s" % ["at night", "by day"][level], ["tummy", "parcel", "work"].all(func(type: String) -> bool: return met.has(type) == (level == Level.DAY)) and met.has("cook"))
+		_check("and it opens with them all", Chores.TYPES.keys().all(func(type: String) -> bool:
+			return type in ["burp", "cuddle"] or not Level.has(level, type) or game.chores.opening().any(func(entry: Array) -> bool: return entry[1] == type)))
+	_check("cooking at night is a snack", main.game.chores.info("cook").title == "Cook a meal")
+	main.choice = NightSetup.new()
+	main.play()
+	_check("only at night", main.game.chores.info("cook").title == "Midnight snack")
+
+
+func _use(p: Parent, thing: Node3D, offset := Vector3.ZERO) -> void:
+	_stand(p, thing, offset if offset else _open_side(thing))
+	await _wait(0.1)
+	await _press(KEY_E)
+
+
+func _tummy() -> void:
+	var game := _quiet_day()
+	var sam := game.parents[0]
+	var mat := game.station("mat")
+	game.baby.move_to(sam)
+	_stand(sam, mat, _open_side(mat))
+	await _wait(0.1)
+	_check("the mat waits for tummy time", sam.target != mat)
+	game.chores.add("tummy")
+	_check("which starts with the baby in arms", game.chores.step("tummy") == 0)
+	await _wait(0.1)
+	await _press(KEY_E)
+	_check("the baby goes on the mat", game.baby.place == mat and game.chores.step("tummy") == 1)
+	await _press(KEY_E)
+	await _wait(1.0)
+	_check("playing takes a while", sam.state == Parent.State.WORKING and game.chores.active("tummy"))
+	await _shoot("day_tummy")
+	await _wait(Station.PLAY_TIME)
+	_check("and ends in giggles", not game.chores.active("tummy") and sam.stats.chores == 1)
+	await _press(KEY_E)
+	_check("then the baby can be picked up", sam.held == Items.BABY)
+
+
+func _package() -> void:
+	var game := _quiet_day()
+	var sam := game.parents[0]
+	var door := game.station("door")
+	_check("nothing waits at the door", door.offer(sam) == null and not door._props[0].visible)
+	game.chores.add("parcel")
+	await _wait(0.2)
+	await _shoot("day_parcel")
+	_check("until the bell rings", door._props[0].visible)
+	await _use(sam, door, Vector3(0, 0, 1.05))
+	_check("the package comes inside", sam.held == Items.PARCEL and door.stock == 0 and game.chores.step("parcel") == 1)
+	_check("and can go back if there's no room", door.offer(sam).ok)
+	var counter := game.station("counter")
+	await _use(sam, counter)
+	_check("it goes on a counter", counter.item == Items.PARCEL and counter.offer(sam).text == "Open the package")
+	await _press(KEY_E)
+	await _wait(2.3)
+	_check("opening it gives diapers", sam.held == Items.DIAPER_PACK and counter.item == Items.NONE and game.chores.step("parcel") == 2)
+	await _use(sam, game.station("diapers"))
+	await _wait(1.5)
+	_check("the shelf takes them", sam.held == Items.NONE and not game.chores.active("parcel") and game.score > 20)
+
+
+func _cooking() -> void:
+	var game := _quiet_day()
+	var sam := game.parents[0]
+	var fridge := game.station("fridge")
+	var stove := game.station("stove")
+	_check("the fridge is only furniture until somebody is hungry", fridge.offer(sam) == null)
+	game.chores.add("cook")
+	await _use(sam, fridge)
+	_check("the fridge has ingredients", sam.held == Items.GROCERIES and game.chores.step("cook") == 1)
+	await _use(sam, stove)
+	_check("the stove cooks them", stove.item == Items.GROCERIES and stove._props[0].visible and stove.loose() == Items.NONE)
+	_check("one meal at a time", fridge.offer(sam) == null)
+	await _wait(1.0)
+	_check("with a bar", stove.progress() > 0.05)
+	await _shoot("day_cooking")
+	await _wait(Station.COOK_TIME)
+	_check("until it's ready", stove.item == Items.MEAL and stove.danger() >= 0.0 and not stove._props[0].visible and stove.loose() == Items.MEAL)
+	await _press(KEY_E)
+	_check("the meal comes off", sam.held == Items.MEAL and game.chores.step("cook") == 2)
+	_check("but nobody takes it to bed", not game.station("bed").offer(sam).ok)
+	sam.stress = 60.0
+	await _use(sam, game.station("sofa"))
+	await _wait(1.0)
+	_check("it is eaten on the sofa", sam.care == "eat" and sam.care_progress() > 0.1 and not sam.asleep())
+	await _shoot("day_eating")
+	await _wait(Parent.EAT_TIME)
+	_check("which calms down", sam.held == Items.NONE and sam.stress < 40.0 and not game.chores.active("cook") and sam.state == Parent.State.RESTING)
+	sam._get_up()
+	game.chores.add("cook")
+	stove._set_item(Items.MEAL)
+	stove.timer = Station.COOK_TIME + Station.BURN_TIME - 0.1
+	await _wait(0.3)
+	_check("a forgotten meal burns", stove.item == Items.BURNT_MEAL and game.chores.step("cook") == 0)
+	sam.hold(Items.BURNT_MEAL)
+	_check("and goes in the bin", game.station("bin").offer(sam).ok and not game.station("sofa").offer(sam).ok)
+
+
+func _desk() -> void:
+	var game := _quiet_day()
+	var sam := game.parents[0]
+	var desk := game.station("desk")
+	for chore: String in Chores.TYPES:
+		_check("the English steps of %s fit too" % chore, _step_lines(game.hud, Chores.TYPES[chore].steps, 128.0) <= 2)
+	_check("no work, no computer", desk.offer(sam) == null and not desk.tempting())
+	game.chores.add("work")
+	_stand(sam, desk, Vector3(1, 0, -1))
+	_check("nobody works from the doorway", desk.offer(sam) == null)
+	await _use(sam, desk)
+	await _wait(5.0)
+	_check("work takes a while", sam.state == Parent.State.WORKING and desk.user == sam and desk.progress() < 0.0)
+	await _shoot("day_work")
+	sam._stop_work()
+	var saved := desk.timer
+	await _wait(0.5)
+	_check("and keeps what is done", saved > 4.5 and desk.timer == saved and desk.progress() > 0.4)
+	var cat := await _send_cat(desk)
+	_check("a cat gets on the keyboard", desk.cat == cat)
+	await _wait(1.0)
+	await _shoot("day_keyboard")
+	_check("nobody can work there", desk.offer(sam).text == "Shoo the cat")
+	await _wait(Cat.PAW_TIME)
+	_check("and undoes some of it", desk.cat == null and is_equal_approx(desk.timer, saved - Station.TYPO_TIME) and game.dropped.is_empty())
+	await _use(sam, desk)
+	await _wait(Station.DESK_TIME - desk.timer + 0.3)
+	_check("the rest still gets done", not game.chores.active("work") and desk.timer == 0.0 and sam.state == Parent.State.FREE)
+
+
+func _wild_cats() -> void:
+	var game := _quiet_night()
+	var cats := game.cats._list
+	game.station("counter")._set_item(Items.CLEAN_LAUNDRY)
+	game.cats.tempt(cats[0])
+	game.cats.tempt(cats[1])
+	_check("both cats get into trouble at once", cats.all(func(cat: Cat) -> bool: return cat.mood == Cat.Mood.SNEAK) and cats[0].perch != cats[1].perch)
+	game = _quiet_night()
+	cats = game.cats._list
+	var sam := game.parents[0]
+	sam.stress = 20.0
+	cats[0].zoom()
+	_check("a cat races around the house", cats[0].mood == Cat.Mood.ZOOM and cats[0]._path.size() > 15)
+	sam.position = cats[0].position
+	await _wait(0.1)
+	_check("right between your feet", sam.stress > 24.0 and sam.stress < 26.0)
+	await _shoot("zoomies")
+	_check("and then finds something to push", await _until(func() -> bool: return cats[0].mood != Cat.Mood.ZOOM) and cats[0].mood == Cat.Mood.SNEAK and cats[0]._startled.count(sam) == 1)
 
 
 func _bathroom() -> void:
@@ -854,7 +1050,7 @@ func _both_ways() -> void:
 	main.play()
 	var game: Game = main.game
 	game.cats._next_prowl = INF
-	game.chores._opened = Chores.OPENING.size()
+	game.chores._opened = game.chores.opening().size()
 	game.chores._next = INF
 	var mom: Parent = game.parents[0]
 	var dad: Parent = game.parents[1]
@@ -891,7 +1087,7 @@ func _tracking() -> void:
 	main.play()
 	var game: Game = main.game
 	game.cats._next_prowl = INF
-	game.chores._opened = Chores.OPENING.size()
+	game.chores._opened = game.chores.opening().size()
 	game.chores._next = INF
 	var sam: Parent = game.parents[0]
 	for type: String in ["feed", "laundry", "diaper", "litter", "cats"]:
@@ -997,7 +1193,9 @@ func _title_choices() -> void:
 	main._title.focus_way("together")
 	for i in 3:
 		await _press(KEY_UP)
-	_check("so the menu stays on playing alone", main._title.ways.alone.has_focus())
+	_check("so the menu goes from playing alone to the shifts", main._title.shifts.any(func(shift: Button) -> bool: return shift.has_focus()))
+	await _press(KEY_DOWN)
+	_check("and back, past what is off", main._title.ways.alone.has_focus())
 	main.choice = NightSetup.new()
 	main._to_title()
 	main._title.ways.online.grab_focus()
@@ -1375,7 +1573,7 @@ func _words() -> void:
 	var missing: Array[String] = []
 	for found in shown.search_all(code):
 		var text := found.get_string(1).c_unescape()
-		if not Lang.PT.has(text) and not Lang.PT_MOODS.has(text) and not text in ["Two Tired", "together", "alone", "online", "burp", "feed", "diaper", "laundry", "cats", "litter", "English"]:
+		if not Lang.PT.has(text) and not Lang.PT_MOODS.has(text) and not text in ["Two Tired", "together", "alone", "online", "burp", "feed", "diaper", "laundry", "cats", "litter", "cook", "tummy", "parcel", "work", "asdfghjkl", "English"]:
 			missing.append(text)
 	for chore: String in Chores.TYPES:
 		missing.append_array([Chores.TYPES[chore].title, Chores.TYPES[chore].steps].filter(func(text: String) -> bool: return not Lang.PT.has(text)))
@@ -1407,6 +1605,11 @@ func _portuguese() -> void:
 	await _wait(0.3)
 	_check("with room for it", main._panel.size.y <= get_viewport().get_visible_rect().size.y)
 	await _shoot("pt_title")
+	main._title.shifts[Level.DAY].pressed.emit()
+	await _wait(0.3)
+	_fits("the day title")
+	await _shoot("pt_day_title")
+	main.choice = NightSetup.new()
 	main.choice.feeding = NightSetup.Feeding.BOTH
 	main._show_family()
 	await _wait(0.2)
@@ -1437,7 +1640,7 @@ func _portuguese() -> void:
 	game.cats._next_prowl = INF
 	game.cats._next_nap = INF
 	game.cats._next = 99.0
-	game.chores._opened = Chores.OPENING.size()
+	game.chores._opened = game.chores.opening().size()
 	game.chores._next = INF
 	game.chores.list.clear()
 	for chore: String in Chores.TYPES:

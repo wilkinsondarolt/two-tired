@@ -5,7 +5,7 @@ extends Node
 ##
 ## Options: --seed=N, --solo (one bot switching parents),
 ## --online=host prints a room code, and --online=CODE joins it: one bot on each side (see tests/online.sh).
-## --family=N (index in NightSetup.FAMILIES), --breastfeed, --both (bottles too), --lazy (bots never rest), --idle (bots do nothing),
+## --day (the day shift), --family=N (index in NightSetup.FAMILIES), --breastfeed, --both (bottles too), --lazy (bots never rest), --idle (bots do nothing),
 ## --shots=DIR (save a PNG every 20 s of play; needs a window).
 
 var main: Node
@@ -35,6 +35,8 @@ func _ready() -> void:
 			main.choice.family = int(arg.trim_prefix("--family="))
 		elif arg.begins_with("--shots="):
 			shots = arg.trim_prefix("--shots=")
+	if OS.get_cmdline_user_args().has("--day"):
+		main.choice.level = Level.DAY
 	lazy = OS.get_cmdline_user_args().has("--lazy")
 	idle = OS.get_cmdline_user_args().has("--idle")
 	main.choice.one_player = OS.get_cmdline_user_args().has("--solo")
@@ -164,6 +166,12 @@ func _drive(game: Game, p: Parent, delta: float) -> void:
 
 func _walk_to(game: Game, p: Parent, goal: Node3D, delta: float) -> void:
 	var here := House.to_cell(p.position)
+	if not House.is_floor(here):
+		# Squeezed up against a wall.
+		for cell in game.open_cells:
+			if House.to_world(cell).distance_to(p.position) < 0.8:
+				here = cell
+				break
 	var spot := game.nearest_point(goal, p.global_position)
 	var best: Array[Vector2i] = []
 	var goal_cell := House.to_cell(spot)
@@ -189,9 +197,23 @@ func _walk_to(game: Game, p: Parent, goal: Node3D, delta: float) -> void:
 
 func _counter(game: Game, full: bool) -> Station:
 	for s in game.stations:
-		if s.kind == "counter" and (s.item != Items.NONE) == full:
+		if s.kind == "counter" and (Items.is_bottle(s.item) if full else s.item == Items.NONE):
 			return s
 	return null
+
+
+func _with(game: Game, kind: String, item: int) -> Station:
+	for s in game.stations:
+		if s.kind == kind and s.item == item:
+			return s
+	return null
+
+
+func _free_sofa(game: Game) -> Station:
+	for s in game.stations:
+		if s.kind == "sofa" and not s.user:
+			return s
+	return game.station("sofa")
 
 
 func _dirty_box(game: Game) -> Station:
@@ -212,11 +234,21 @@ func _goal(game: Game, p: Parent) -> Node3D:
 				return baby
 			if chores.active("diaper"):
 				return game.station("table")
+			if chores.active("tummy"):
+				return game.station("mat")
 			return game.station("rocker") if chores.active("cuddle") else game.station("crib")
 		Items.DIAPER:
 			return game.station("table") if chores.active("diaper") else game.station("diapers")
-		Items.DIRTY_DIAPER, Items.DUSTPAN:
+		Items.DIRTY_DIAPER, Items.DUSTPAN, Items.BURNT_MEAL:
 			return game.station("bin")
+		Items.PARCEL:
+			return _counter(game, false) if _counter(game, false) else game.station("door")
+		Items.DIAPER_PACK:
+			return game.station("diapers")
+		Items.GROCERIES:
+			return game.station("stove") if game.station("stove").item == Items.NONE else game.station("fridge")
+		Items.MEAL:
+			return _free_sofa(game)
 		Items.BOTTLE:
 			return game.station("formula") if chores.active("feed") else game.station("rack")
 		Items.COLD_BOTTLE:
@@ -257,8 +289,19 @@ func _goal(game: Game, p: Parent) -> Node3D:
 		options.append(_counter(game, true) if _counter(game, true) else game.station("rack"))
 	if chores.active("diaper") and baby.place == game.station("table"):
 		options.append(game.station("diapers"))
-	elif (chores.active("burp") or chores.active("diaper") or chores.active("cuddle")) and baby.place is Station:
+	elif chores.active("tummy") and baby.place == game.station("mat"):
 		options.append(baby.place)
+	elif (chores.active("burp") or chores.active("tummy") or chores.active("diaper") or chores.active("cuddle")) and baby.place is Station:
+		options.append(baby.place)
+	var stove := game.station("stove")
+	if stove.item in [Items.MEAL, Items.BURNT_MEAL]:
+		options.append(stove)
+	if _with(game, "counter", Items.PARCEL):
+		options.append(_with(game, "counter", Items.PARCEL))
+	if game.station("door").stock > 0:
+		options.append(game.station("door"))
+	if chores.active("cook") and not game.around(Items.GROCERIES) and not game.around(Items.MEAL) and stove.item == Items.NONE:
+		options.append(game.station("fridge"))
 	if game.station("dryer").item == Items.CLEAN_LAUNDRY:
 		options.append(game.station("dryer"))
 	if game.station("washer").item == Items.WET_LAUNDRY:
@@ -269,6 +312,8 @@ func _goal(game: Game, p: Parent) -> Node3D:
 		options.append(game.station("hamper"))
 	if _dirty_box(game):
 		options.append(_dirty_box(game))
+	if chores.active("work"):
+		options.append(game.station("desk"))
 	options.append_array(game.messes)
 	if not alone and not game.cats.fight and p.stress > 30.0 and game.hug_wait <= 0.0 and other.held == Items.NONE and other.state == Parent.State.FREE and p.global_position.distance_to(other.global_position) < 3.0:
 		options.push_front(other)

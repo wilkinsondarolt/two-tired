@@ -3,7 +3,7 @@ extends Node3D
 ## Wanders, naps on the sofa or the bed, eats, uses its litter box, climbs the counters to push things off,
 ## and now and then picks a fight with the other cat.
 
-enum Mood { ROAM, SNEAK, JUMP_UP, PAW, JUMP_DOWN, ERRAND, EAT, DIG, NAP }
+enum Mood { ROAM, SNEAK, JUMP_UP, PAW, JUMP_DOWN, ERRAND, EAT, DIG, NAP, ZOOM }
 ## The parts a coat is painted on, in the order coat.gdshader counts them.
 enum CoatPart { BODY, HEAD, TAIL, BACK_LEG, FRONT_LEG, MUZZLE }
 
@@ -13,6 +13,11 @@ const WHITE := Color("f6f0e8")
 const WALK := 1.5
 const RUN := 4.5
 const SNEAK_SPEED := 2.6
+const ZOOM_SPEED := 6.0
+## Corners of the house to race to before it's over.
+const ZOOM_LEGS := 4
+## What a cat racing between your feet does to your nerves.
+const STARTLE := 5.0
 const JUMP_TIME := 0.35
 const PAW_TIME := 3.5
 const EAT_TIME := 3.0
@@ -20,7 +25,7 @@ const DIG_TIME := 3.0
 const COUNTER_TOP := 0.81
 const SOFA_TOP := 0.5
 const BED_TOP := 0.55
-const NAP_TIME := Vector2(12.0, 20.0)
+const NAP_TIME := Vector2(8.0, 14.0)
 const SHOO_POINTS := 5
 
 var game: Game
@@ -55,6 +60,8 @@ var _eyes: Array[MeshInstance3D] = []
 ## The colored part of the eyes, for cats that show any.
 var _irises: Array[MeshInstance3D] = []
 var _nap_left := 0.0
+## The parents this race already went past.
+var _startled: Array[Parent] = []
 
 
 func setup(p_game: Game, p_name: String, look: Dictionary, cell: Vector2i) -> void:
@@ -166,6 +173,9 @@ func _physics_process(delta: float) -> void:
 	match mood:
 		Mood.ROAM, Mood.SNEAK, Mood.ERRAND:
 			_wander(delta)
+		Mood.ZOOM:
+			_wander(delta)
+			_startle()
 		Mood.JUMP_UP, Mood.JUMP_DOWN:
 			_jump()
 		Mood.PAW:
@@ -204,6 +214,11 @@ func _wander(delta: float) -> void:
 				_begin_errand()
 			else:
 				_become(Mood.ROAM)
+			return
+		if mood == Mood.ZOOM:
+			# All that energy has to end somewhere.
+			_become(Mood.ROAM)
+			game.cats.tempt(self)
 			return
 		_pause -= delta
 		if _pause <= 0.0 and not game.cats.hunting():
@@ -291,6 +306,31 @@ func _finish_errand() -> void:
 	_become(Mood.ERRAND)
 
 
+## Races around the house for no reason at all.
+func zoom() -> void:
+	_become(Mood.ZOOM)
+	_startled.clear()
+	_path.clear()
+	_speed = ZOOM_SPEED
+	var from := House.to_cell(position)
+	for i in ZOOM_LEGS:
+		var far := game.open_cells.filter(func(cell: Vector2i) -> bool: return Vector2(cell - from).length() > 5.0)
+		var next: Vector2i = far.pick_random()
+		for step in game.nav.get_id_path(from, next):
+			_path.append(House.to_world(step))
+		from = next
+	game.sfx.play("meow")
+
+
+func _startle() -> void:
+	for p in game.parents:
+		if p in _startled or p.state in [Parent.State.RESTING, Parent.State.BURNED_OUT] or p.position.distance_to(position) > 0.7:
+			continue
+		_startled.append(p)
+		p.stress = minf(99.0, p.stress + STARTLE)
+		game.hud.popup(p.position, "Whoa, %s!", Hud.AMBER, cname)
+
+
 ## Heads for a station to push something off it.
 func sneak_to(station: Station) -> void:
 	errand = ""
@@ -311,7 +351,7 @@ func _become(next: Mood) -> void:
 
 ## Someone may have emptied the spot, or be working there, by the time it arrives.
 func _climb() -> void:
-	if perch.user or perch.loose() == Items.NONE:
+	if perch.user or perch.cat or not perch.tempting():
 		perch = null
 		_become(Mood.ROAM)
 		return

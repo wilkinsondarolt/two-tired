@@ -16,13 +16,17 @@ const TYPES := {
 	"laundry": {"title": "Do the laundry", "steps": "Basket > Washer > Dryer > Wardrobe", "icon": Items.CLEAN_LAUNDRY, "time": 75.0, "points": 35, "baby": false},
 	"cats": {"title": "Feed the cats", "steps": "Cat food > Bowl", "icon": Items.CAT_FOOD, "time": 40.0, "points": 10, "baby": false},
 	"litter": {"title": "Scoop the litter", "steps": "Both litter boxes > Bin", "icon": Items.LITTER, "time": 50.0, "points": 20, "baby": false},
+	"cook": {"title": "Cook a meal", "steps": "Fridge > Stove > Eat on the sofa", "icon": Items.MEAL, "time": 65.0, "points": 30, "baby": false},
+	"tummy": {"title": "Tummy time", "steps": "Baby to the play mat > Play", "icon": Items.PLAY, "time": 45.0, "points": 20, "baby": true},
+	"parcel": {"title": "Get the package", "steps": "Front door > Counter > Diapers", "icon": Items.PARCEL, "time": 55.0, "points": 25, "baby": false},
+	"work": {"title": "Get some work done", "steps": "Computer in the living room", "icon": Items.LAPTOP, "time": 70.0, "points": 35, "baby": false},
 }
 ## Replaces "feed" when the family only breastfeeds.
 const NURSING := {"title": "Breastfeed", "steps": "Take the baby to any seat", "icon": Items.MILK, "time": 42.0, "points": 30, "baby": true}
 ## What "feed" says when the family does both and no bottle is under way yet.
 const EITHER_STEPS := "Bottle, or take the baby to a seat"
-## The night opens with a fixed order, so every chore is met once.
-const OPENING: Array = [[1.5, "feed"], [6.0, "cats"], [22.0, "laundry"], [38.0, "diaper"], [52.0, "cuddle"], [56.0, "litter"]]
+## What cooking is called at night.
+const SNACK := "Midnight snack"
 ## Never by chance, only after a feed.
 const AFTER_FEED := "burp"
 ## The cats see to these: the chore starts once they have eaten or been.
@@ -45,7 +49,13 @@ func info(type: String) -> Dictionary:
 			return NURSING
 		if step("feed") == 0:
 			return TYPES.feed.merged({"steps": EITHER_STEPS}, true)
+	if type == "cook" and not game.night_setup.by_day():
+		return TYPES.cook.merged({"title": SNACK}, true)
 	return TYPES[type]
+
+
+func opening() -> Array:
+	return Level.OPENINGS[game.night_setup.level]
 
 
 func _physics_process(delta: float) -> void:
@@ -56,9 +66,9 @@ func _physics_process(delta: float) -> void:
 			chore.left -= delta
 		return
 	_time += delta
-	if _opened < OPENING.size():
-		if _time >= OPENING[_opened][0] * game.ease_off():
-			_bring(OPENING[_opened][1])
+	if _opened < opening().size():
+		if _time >= opening()[_opened][0] * game.ease_off():
+			_bring(opening()[_opened][1])
 			_opened += 1
 	else:
 		_next -= delta
@@ -74,7 +84,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _add_random() -> void:
-	var options := TYPES.keys().filter(func(type: String) -> bool: return type not in [_last, AFTER_FEED] and not active(type) and not game.cats.busy_with(type))
+	var options := TYPES.keys().filter(func(type: String) -> bool: return Level.has(game.night_setup.level, type) and type not in [_last, AFTER_FEED] and not active(type) and not game.cats.busy_with(type))
 	if not options.is_empty():
 		_bring(options.pick_random())
 
@@ -97,8 +107,10 @@ func add(type: String) -> void:
 	list.append(chore)
 	if type != AFTER_FEED:
 		_last = type
-	game.sfx.play("new")
-	if type == "laundry":
+	game.sfx.play("bell" if type == "parcel" else "new")
+	if type == "parcel":
+		game.station("door").deliver()
+	elif type == "laundry":
 		game.station("hamper").add_laundry()
 	elif type == "cats":
 		game.station("bowl").fill_bowl(0)
@@ -133,6 +145,16 @@ func step(type: String) -> int:
 			return 1 if game.around(Items.CAT_FOOD) else 0
 		"litter":
 			return 0 if game.litter_soiled() else 1
+		"cook":
+			if game.around(Items.MEAL):
+				return 2
+			return 1 if game.around(Items.GROCERIES) else 0
+		"tummy":
+			return 1 if game.baby.place == game.station("mat") else 0
+		"parcel":
+			if game.around(Items.DIAPER_PACK):
+				return 2
+			return 1 if game.around(Items.PARCEL) else 0
 	return 0
 
 

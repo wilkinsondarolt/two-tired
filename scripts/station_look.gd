@@ -240,6 +240,72 @@ static func build(s: Station) -> void:
 			Props.tube(s, 0.03, 0.3, Vector3(-0.2, 0.9, -0.38), STEEL)
 			Props.box(s, Vector3(0.05, 0.05, 0.2), Vector3(-0.2, 1.04, -0.3), STEEL, 0.02)
 			Props.box(s, Vector3(0.16, 0.07, 0.1), Vector3(0.3, 0.85, -0.34), Color("74c6e8"), 0.03)
+		"stove":
+			_cabinet(s, Color("e9e2d6"), Color("3a3245"))
+			Props.box(s, Vector3(0.66, 0.4, 0.03), Vector3(0, 0.3, 0.455), Color("59626e"), 0.02)
+			Props.box(s, Vector3(0.5, 0.24, 0.02), Vector3(0, 0.3, 0.47), Color("2c2433"), 0.01)
+			for x: float in [-0.3, -0.1, 0.1, 0.3]:
+				Props.ball(s, 0.035, Vector3(x, 0.64, 0.46), Color("e8743b"), Vector3(1, 1, 0.6))
+			for spot: Vector2 in [Vector2(-0.24, -0.2), Vector2(0.24, -0.2), Vector2(0, 0.14)]:
+				Props.tube(s, 0.15, 0.015, Vector3(spot.x, 0.815, spot.y), Color("6b6478"))
+			s._light = Props.ball(s, 0.045, Vector3(0.4, 0.8, 0.42), Color("5b5566"))
+			var pan := Node3D.new()
+			pan.position = Vector3(0, 0.83, 0.06)
+			s.add_child(pan)
+			s._props.append(pan)
+			Props.tube(pan, 0.26, 0.2, Vector3(0, 0.1, 0), Color("d9483b"))
+			for x: float in [-0.3, 0.3]:
+				Props.box(pan, Vector3(0.12, 0.04, 0.1), Vector3(x, 0.15, 0), Color("d9483b"), 0.02)
+			s._drum = Node3D.new()
+			s._drum.position.y = 0.21
+			pan.add_child(s._drum)
+			Props.ball(s._drum, 0.26, Vector3.ZERO, Color("ee7a6c"), Vector3(1, 0.3, 1))
+			Props.ball(s._drum, 0.045, Vector3(0, 0.1, 0), CREAM)
+			for i in 3:
+				Props.ball(s._drum, 0.05 + i * 0.015, Vector3(sin(i * 2.2) * 0.07, 0.24 + i * 0.12, 0), Color("ffffff"))
+		"desk":
+			Props.box(s, Vector3(0.98, 0.07, 0.7), Vector3(0, 0.68, -0.08), Color("d7a471"), 0.02)
+			for x: float in [-0.43, 0.43]:
+				Props.box(s, Vector3(0.06, 0.66, 0.6), Vector3(x, 0.33, -0.08), WOOD, 0.02)
+			Props.box(s, Vector3(0.08, 0.2, 0.08), Vector3(0, 0.8, -0.34), Color("59626e"), 0.02)
+			# Leaning back, so the camera sees what's on it.
+			var monitor := Node3D.new()
+			monitor.position = Vector3(0, 0.84, -0.3)
+			monitor.rotation.x = -0.3
+			s.add_child(monitor)
+			Props.box(monitor, Vector3(0.74, 0.48, 0.05), Vector3(0, 0.24, 0), Color("3a3245"), 0.02)
+			s._light = Props.box(monitor, Vector3(0.66, 0.4, 0.02), Vector3(0, 0.24, 0.03), Color("2c2433"), 0.006)
+			s._light.material_override = StandardMaterial3D.new()
+			s._drum = Node3D.new()
+			monitor.add_child(s._drum)
+			for line: Array in [[-0.08, 0.36, 0.42], [-0.02, 0.28, 0.54], [-0.1, 0.2, 0.38], [-0.05, 0.12, 0.48]]:
+				Props.box(s._drum, Vector3(line[2], 0.035, 0.01), Vector3(line[0], line[1], 0.043), CREAM, 0.003)
+			# A mug, and the keyboard the cats are after.
+			Props.tube(s, 0.06, 0.13, Vector3(0.36, 0.78, 0.06), Color("f2758a"))
+			var keys := Props.box(s, Vector3(0.46, 0.035, 0.17), Vector3(-0.06, 0.735, 0.1), CREAM, 0.01)
+			s._props.append(keys)
+			for i in 3:
+				Props.box(keys, Vector3(0.4, 0.012, 0.03), Vector3(0, 0.02, -0.05 + i * 0.05), Color("aab4c0"), 0.004)
+		"mat":
+			Props.box(s, Vector3(0.96, 0.05, 0.92), Vector3(0, 0.05, 0), Color("8fc9b5"), 0.02)
+			for i in 4:
+				var spot := Vector3(-0.22 if i % 2 == 0 else 0.22, 0.072, -0.2 if i < 2 else 0.2)
+				Props.box(s, Vector3(0.4, 0.02, 0.36), spot, [Color("f7cf5e"), Color("f2a7b5"), Color("a9d8ee"), Color("fbf3e4")][i], 0.008)
+			# An arch with things to reach for, at the far side from the camera.
+			var arch := Color("f0954a")
+			for x: float in [-0.44, 0.44]:
+				Props.tube(s, 0.03, 0.56, Vector3(x, 0.3, 0.34), arch)
+			Props.box(s, Vector3(0.92, 0.06, 0.06), Vector3(0, 0.58, 0.34), arch, 0.025)
+			for toy: Array in [[-0.22, "f2758a"], [0.0, "f7cf5e"], [0.22, "74c6e8"]]:
+				Props.tube(s, 0.008, 0.16, Vector3(toy[0], 0.49, 0.34), CREAM)
+				Props.ball(s, 0.065, Vector3(toy[0], 0.38, 0.34), Color(toy[1]))
+		"door":
+			# The door itself is part of the wall; this is what waits on the mat.
+			var parcel := Items.build(Items.PARCEL)
+			parcel.position = Vector3(-0.12, 0.03, 0.78)
+			parcel.rotation.y = 0.25
+			s.add_child(parcel)
+			s._props.append(parcel)
 		"toys":
 			var fur := Color("b98552")
 			Props.ball(s, 0.24, Vector3(-0.12, 0.24, 0), fur)

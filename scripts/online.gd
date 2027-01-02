@@ -11,7 +11,7 @@ signal told(kind: String, data: Variant)
 
 const SERVER := "wss://two-tired-relay.fly.dev"
 ## Raise it whenever the messages change, so old and new games don't mix.
-const VERSION := 4
+const VERSION := 5
 const CODE_LENGTH := 5
 const PATIENCE := 15.0
 const WHY := {

@@ -24,6 +24,12 @@ func _ready() -> void:
 			for i in 16:
 				var a := i * 2.4
 				Props.ball(self, 0.06, Vector3(cos(a), 0, sin(a)) * sqrt(i / 16.0) * 0.42 + Vector3(0, 0.05, 0), [Color("8a5a34"), Color("e8743b"), Color("fbf3e4")][i % 3], Vector3(1, 0.7, 1))
+		Items.GROCERIES, Items.MEAL, Items.BURNT_MEAL:
+			var burnt := of == Items.BURNT_MEAL
+			for i in 14:
+				var a := i * 2.4
+				Props.ball(self, 0.075, Vector3(cos(a), 0, sin(a)) * sqrt(i / 14.0) * 0.42 + Vector3(0, 0.05, 0), Color("3a3230") if burnt else [Color("f4dc94"), Color("d9483b"), Color("5da26a")][i % 3], Vector3(1, 0.6, 1))
+			_empty(of)
 		_:
 			_vase()
 

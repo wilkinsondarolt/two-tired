@@ -86,14 +86,14 @@ func _draw_machines() -> void:
 		if s.cat:
 			continue
 		if s.progress() >= 0.0:
-			_gauge(_at(s.global_position, 1.5), {"warmer": Items.WARM_BOTTLE, "washer": Items.WET_LAUNDRY, "dryer": Items.CLEAN_LAUNDRY}[s.kind], s.progress(), GREEN)
+			_gauge(_at(s.global_position, 1.5), {"warmer": Items.WARM_BOTTLE, "washer": Items.WET_LAUNDRY, "dryer": Items.CLEAN_LAUNDRY, "stove": Items.MEAL, "desk": Items.LAPTOP}[s.kind], s.progress(), GREEN)
 		elif s.danger() >= 0.0:
 			var spot := _at(s.global_position, 1.5)
-			_gauge(spot, Items.WARM_BOTTLE, 1.0 - s.danger(), AMBER if s.danger() < 0.5 else RED)
+			_gauge(spot, s.item, 1.0 - s.danger(), AMBER if s.danger() < 0.5 else RED)
 			_tag(spot - Vector2(0, 27), tr("Ready"), GREEN if s.danger() < 0.5 else RED)
 		elif s.kind == "washer" and s.item == Items.WET_LAUNDRY or s.kind == "dryer" and s.item == Items.CLEAN_LAUNDRY:
 			_tag(_at(s.global_position, 1.5), tr("Done"), GREEN)
-		elif s.kind in ["hamper", "litter"] and s.stock > 0 or s.kind == "bowl" and game.chores.active("cats"):
+		elif s.kind in ["hamper", "litter", "door"] and s.stock > 0 or s.kind == "desk" and game.chores.active("work") and not s.user or s.kind == "bowl" and game.chores.active("cats"):
 			_tag(_at(s.global_position, 1.1), "!", AMBER)
 
 
@@ -246,7 +246,7 @@ func _draw_score() -> void:
 	_panel(Rect2(14, 12, 118, 62), INK, 12)
 	_text(Vector2(28, 44), str(game.score), 30, PAPER, false, _bold)
 	var next := game.star_goals().filter(func(goal: int) -> bool: return game.score < goal)
-	var got := Game.STARS.size() - next.size()
+	var got := 3 - next.size()
 	for i in 3:
 		star(self, Vector2(36 + i * 20, 60), 8, Color("f7cf5e") if i < got else Color("574b63"))
 	if not next.is_empty():
@@ -254,7 +254,7 @@ func _draw_score() -> void:
 
 
 func _draw_clock() -> void:
-	var minutes := int(22 * 60 + game.night() * 8 * 60)
+	var minutes := int(game.hour() * 60)
 	var hour := (minutes / 60) % 24
 	var label := "%d:%02d %s" % [12 if hour % 12 == 0 else hour % 12, minutes % 60 / 10 * 10, "PM" if hour >= 12 else "AM"]
 	if Lang.is_portuguese():
@@ -294,7 +294,7 @@ func _draw_card(p: Parent) -> void:
 	if p.state == Parent.State.BURNED_OUT:
 		mood = tr("Burned out")
 	elif p.state == Parent.State.RESTING:
-		mood = tr({"feed": "Breastfeeding", "burp": "Burping", "cuddle": "Rocking", "tub": "In the bath", "toilet": "Do not disturb"}.get(p.care, "Resting"), "mood")
+		mood = tr({"feed": "Breastfeeding", "burp": "Burping", "cuddle": "Rocking", "eat": "Eating", "tub": "In the bath", "toilet": "Do not disturb"}.get(p.care, "Resting"), "mood")
 	elif p.stress > Parent.FRAZZLED:
 		mood = tr("Needs a rest!")
 	elif p.stress > 45.0:

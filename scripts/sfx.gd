@@ -16,6 +16,7 @@ var _clips := {}
 var _voices: Array[AudioStreamPlayer] = []
 var _cry: AudioStreamPlayer
 var _growl: AudioStreamPlayer
+var _music: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -30,6 +31,7 @@ func _ready() -> void:
 		"hug": _notes([[523, 0.12], [784, 0.12], [1047, 0.35]], 0.3),
 		"swap": _notes([[587, 0.05], [784, 0.08]], 0.25),
 		"burnout": _notes([[392, 0.18], [370, 0.18], [349, 0.18], [262, 0.5]], 0.45),
+		"bell": _notes([[1175, 0.28], [932, 0.5]], 0.4),
 		"star": _notes([[1047, 0.08], [1319, 0.25]], 0.4),
 		"dash": _noise(0.14, 0.14, 0.3),
 		"meow": _clip(_meow_samples()),
@@ -41,7 +43,8 @@ func _ready() -> void:
 		_voices.append(_player(null, 0.0))
 	_cry = _player(_loop(_cry_samples()), -13.0)
 	_growl = _player(_loop(_growl_samples()), -15.0)
-	_player(_loop(_lullaby_samples()), -19.0).play()
+	_music = _player(_loop(_lullaby_samples()), -19.0)
+	_music.play()
 
 
 func play(clip: String) -> void:
@@ -51,6 +54,11 @@ func play(clip: String) -> void:
 			voice.stream = _clips[clip]
 			voice.play()
 			return
+
+
+## The lullaby is a little livelier by day.
+func by_day(on: bool) -> void:
+	_music.pitch_scale = 1.26 if on else 1.0
 
 
 func crying(on: bool) -> void:

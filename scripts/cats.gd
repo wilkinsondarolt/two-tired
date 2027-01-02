@@ -4,17 +4,19 @@ extends Node
 ## they go to their bowl or litter box.
 
 const FIRST_FIGHT := 32.0
-const GAP := Vector2(26.0, 40.0)
+const GAP := Vector2(24.0, 36.0)
 const BREAKS_AFTER := 9.0
 const MAX_MESSES := 4
-const FIRST_NAP := Vector2(35.0, 60.0)
-const NAP_GAP := Vector2(40.0, 75.0)
-const FIRST_PROWL := 20.0
-const PROWL_GAP := Vector2(13.0, 22.0)
+const FIRST_NAP := Vector2(55.0, 85.0)
+const NAP_GAP := Vector2(60.0, 100.0)
+const FIRST_PROWL := 14.0
+const PROWL_GAP := Vector2(8.0, 14.0)
+## How often a cat races around the house first.
+const ZOOMIES := 0.3
 ## A cat with nothing to push looks again after this long.
 const PROWL_RETRY := 4.0
 ## Enough loose things on the floor for the cats to leave the rest alone.
-const MAX_DROPPED := 2
+const MAX_DROPPED := 3
 
 var game: Game
 var fight: Fight
@@ -79,46 +81,64 @@ func _physics_process(delta: float) -> void:
 	_next -= delta * (2.0 if game.chores.is_late("cats") else 1.0)
 	_nap(delta)
 	_prowl(delta)
-	if _next <= 0.0 and not _prowling():
+	if _next <= 0.0 and _idle().size() == _list.size():
 		_meeting = true
 		var cell: Vector2i = game.open_cells.pick_random()
 		for cat in _list:
 			cat.go_to(cell, true)
 
 
-func _prowling() -> bool:
-	return _list.any(func(cat: Cat) -> bool: return cat.mood != Cat.Mood.ROAM)
+## The cats with nothing on their mind. Each finds its own trouble, so both can
+## be up to something at once.
+func _idle() -> Array:
+	return _list.filter(func(cat: Cat) -> bool: return cat.mood == Cat.Mood.ROAM)
 
 
+## Once a fight is due the cats finish what they're at and start nothing new.
 func _prowl(delta: float) -> void:
-	if _prowling():
-		return
 	_next_prowl -= delta
 	if _next_prowl > 0.0 or _next <= 0.0:
 		return
-	var spots := game.stations.filter(_tempting)
-	if spots.is_empty():
-		_next_prowl = PROWL_RETRY
+	var idle := _idle()
+	if idle.is_empty():
 		return
 	_next_prowl = randf_range(PROWL_GAP.x, PROWL_GAP.y) * game.ease_off()
-	_list.pick_random().sneak_to(spots.pick_random())
+	var cat: Cat = idle.pick_random()
+	if randf() < ZOOMIES:
+		cat.zoom()
+	elif not tempt(cat):
+		_next_prowl = PROWL_RETRY
 
 
-## Now and then one of them curls up on the sofa or the bed, and the house is calm.
+## Sends a cat after something to push, if there is anything.
+func tempt(cat: Cat) -> bool:
+	var spots := game.stations.filter(_tempting)
+	if spots.is_empty():
+		return false
+	# Nothing beats a keyboard somebody needs.
+	var desk := game.station("desk")
+	cat.sneak_to(desk if desk in spots and randf() < 0.4 else spots.pick_random())
+	return true
+
+
+## Now and then one of them curls up on the sofa or the bed.
 func _nap(delta: float) -> void:
 	_next_nap -= delta
-	if _next_nap > 0.0 or _next <= 0.0 or _prowling():
+	var idle := _idle()
+	if _next_nap > 0.0 or _next <= 0.0 or idle.is_empty():
 		return
 	_next_nap = randf_range(NAP_GAP.x, NAP_GAP.y)
-	var seats := game.stations.filter(func(s: Station) -> bool: return s.kind in ["sofa", "bed"] and not s.user)
+	var seats := game.stations.filter(func(s: Station) -> bool: return s.kind in ["sofa", "bed"] and not s.user and not s.cat)
 	if seats:
-		_list.pick_random().nap_on(seats.pick_random())
+		idle.pick_random().nap_on(seats.pick_random())
 
 
 func _tempting(s: Station) -> bool:
 	var item := s.loose()
-	if item == Items.NONE or s.user:
+	if not s.tempting() or s.user or _list.any(func(cat: Cat) -> bool: return cat.perch == s):
 		return false
+	if item == Items.NONE:
+		return true
 	if item in Dropped.SPILLS:
 		return game.messes.size() < MAX_MESSES
 	return game.dropped.size() < MAX_DROPPED

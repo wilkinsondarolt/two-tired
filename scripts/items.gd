@@ -11,6 +11,13 @@ enum {
 	DUSTPAN, # full of whatever was swept up
 	WET_LAUNDRY,
 	BURP, # only an icon
+	PARCEL,
+	DIAPER_PACK,
+	GROCERIES,
+	MEAL,
+	BURNT_MEAL,
+	PLAY, # only an icon, for tummy time
+	LAPTOP, # only an icon, for work
 }
 
 const NAMES := {
@@ -19,6 +26,8 @@ const NAMES := {
 	DIRTY_BOTTLE: "Used bottle", SPOILED_BOTTLE: "Spoiled bottle",
 	CAT_FOOD: "Cat food", DIRTY_LAUNDRY: "Dirty laundry", CLEAN_LAUNDRY: "Clean laundry", MILK: "Milk", FORMULA: "Formula",
 	LITTER: "Used litter", DUSTPAN: "Full dustpan", WET_LAUNDRY: "Wet laundry", BURP: "Burp",
+	PARCEL: "Parcel", DIAPER_PACK: "Pack of diapers", GROCERIES: "Groceries", MEAL: "Hot meal", BURNT_MEAL: "Burnt meal",
+	PLAY: "Rattle", LAPTOP: "Laptop",
 }
 
 ## Set for each night from how the parents look.
@@ -91,6 +100,42 @@ static func build(item: int) -> Node3D:
 			Props.box(root, Vector3(0.44, 0.11, 0.34), Vector3(0, 0.06, 0), Color("7cc7e8"), 0.04)
 			Props.box(root, Vector3(0.42, 0.11, 0.32), Vector3(0, 0.17, 0), Color("fdf6e8"), 0.04)
 			Props.box(root, Vector3(0.4, 0.11, 0.3), Vector3(0, 0.28, 0), Color("ff9f8a"), 0.04)
+		PARCEL:
+			Props.box(root, Vector3(0.44, 0.34, 0.36), Vector3(0, 0.17, 0), Color("c99a62"), 0.02)
+			Props.box(root, Vector3(0.1, 0.345, 0.365), Vector3(0, 0.172, 0), Color("ecd2a2"), 0.01)
+			Props.box(root, Vector3(0.14, 0.1, 0.01), Vector3(0.13, 0.2, 0.182), Color("fbfaf5"), 0.004)
+		DIAPER_PACK:
+			Props.box(root, Vector3(0.42, 0.36, 0.28), Vector3(0, 0.18, 0), Color("74c6e8"), 0.07)
+			Props.box(root, Vector3(0.43, 0.1, 0.29), Vector3(0, 0.1, 0), Color("fbfaf5"), 0.03)
+			Props.ball(root, 0.09, Vector3(0, 0.24, 0.13), Color("ffe38a"), Vector3(1, 1, 0.4))
+		GROCERIES:
+			Props.box(root, Vector3(0.34, 0.34, 0.24), Vector3(0, 0.17, 0), Color("d8b27a"), 0.02)
+			Props.ball(root, 0.09, Vector3(-0.08, 0.37, 0.02), Color("d9483b"))
+			Props.ball(root, 0.08, Vector3(0.08, 0.36, 0.05), Color("f0954a"))
+			for x: float in [-0.02, 0.05, 0.11]:
+				Props.ball(root, 0.06, Vector3(x, 0.44, -0.06), Color("5da26a"), Vector3(0.7, 1.5, 0.7))
+		MEAL, BURNT_MEAL:
+			var burnt := item == BURNT_MEAL
+			Props.tube(root, 0.17, 0.05, Vector3(0, 0.04, 0), Color("fbfaf5"), 0.25)
+			Props.ball(root, 0.17, Vector3(0, 0.07, 0), Color("3a3230") if burnt else Color("f4dc94"), Vector3(1, 0.5, 1))
+			for i in 4:
+				var a := i * 2.4
+				Props.ball(root, 0.055, Vector3(cos(a) * 0.08, 0.14, sin(a) * 0.08), Color("241f20") if burnt else [Color("d9483b"), Color("5da26a")][i % 2])
+			# Steam, or smoke.
+			for i in 3:
+				Props.ball(root, 0.035 + i * 0.012, Vector3(sin(i * 2.2) * 0.05, 0.24 + i * 0.09, 0), Color("6b6468") if burnt else Color("ffffff"))
+		PLAY:
+			Props.tube(root, 0.03, 0.3, Vector3(0, 0.15, 0), Color("fbfaf5"))
+			Props.ball(root, 0.15, Vector3(0, 0.38, 0), Color("f2758a"))
+			Props.tube(root, 0.153, 0.05, Vector3(0, 0.38, 0), Color("f7cf5e"))
+			Props.ball(root, 0.055, Vector3(0, 0.02, 0), Color("74c6e8"))
+		LAPTOP:
+			Props.box(root, Vector3(0.48, 0.03, 0.32), Vector3(0, 0.05, 0.08), Color("aab4c0"), 0.01)
+			Props.box(root, Vector3(0.4, 0.01, 0.16), Vector3(0, 0.07, 0.05), Color("4a4456"), 0.004)
+			var lid := Props.box(root, Vector3(0.48, 0.34, 0.03), Vector3(0, 0.22, -0.13), Color("aab4c0"), 0.01)
+			lid.rotation.x = -0.25
+			var screen := Props.box(root, Vector3(0.42, 0.28, 0.02), Vector3(0, 0.222, -0.11), Color("7fc4ec"), 0.004)
+			screen.rotation.x = -0.25
 	return root
 
 
