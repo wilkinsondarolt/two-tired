@@ -263,6 +263,25 @@ static func build(s: Station) -> void:
 			Props.ball(s._drum, 0.045, Vector3(0, 0.1, 0), CREAM)
 			for i in 3:
 				Props.ball(s._drum, 0.05 + i * 0.015, Vector3(sin(i * 2.2) * 0.07, 0.24 + i * 0.12, 0), Color("ffffff"))
+		"dining":
+			# A chair, and one half of the table in front of it.
+			var left := House.at(s._cell + Vector2i.LEFT) != "M"
+			var inner := 1.0 if left else -1.0
+			Props.box(s, Vector3(0.52, 0.08, 0.46), Vector3(0, 0.4, -0.18), Color("e8b04a"), 0.03)
+			Props.box(s, Vector3(0.52, 0.5, 0.07), Vector3(0, 0.66, -0.43), Color("e8b04a"), 0.03)
+			for x: float in [-0.21, 0.21]:
+				Props.box(s, Vector3(0.06, 0.4, 0.06), Vector3(x, 0.2, -0.4), WOOD, 0.015)
+			Props.box(s, Vector3(0.98 if left else 0.94, 0.07, 0.56), Vector3(0.01 * inner, 0.68, 0.4), WOOD, 0.02)
+			for z: float in [0.2, 0.6]:
+				Props.box(s, Vector3(0.08, 0.65, 0.08), Vector3(-0.4 * inner, 0.33, z), WOOD.darkened(0.15), 0.02)
+			# A runner, a place mat with a fork, and flowers in the middle.
+			Props.box(s, Vector3(0.52, 0.015, 0.36), Vector3(-0.06 * inner, 0.722, 0.38), Color("f2a7b5") if left else Color("a9d8ee"), 0.006)
+			Props.box(s, Vector3(0.025, 0.015, 0.22), Vector3(-0.06 * inner - 0.2, 0.735, 0.38), STEEL, 0.005)
+			if left:
+				Props.tube(s, 0.06, 0.16, Vector3(0.48, 0.8, 0.48), Color("5b8fc4"), 0.075)
+				for flower: Array in [[-0.07, 0.0, "f2758a"], [0.07, 0.02, "f7cf5e"], [0.0, -0.06, "fbfaf5"]]:
+					Props.tube(s, 0.01, 0.16, Vector3(0.48 + flower[0] * 0.6, 0.93, 0.48 + flower[1]), Color("5da26a"))
+					Props.ball(s, 0.055, Vector3(0.48 + flower[0], 1.03, 0.48 + flower[1]), Color(flower[2]))
 		"desk":
 			Props.box(s, Vector3(0.98, 0.07, 0.7), Vector3(0, 0.68, -0.08), Color("d7a471"), 0.02)
 			for x: float in [-0.43, 0.43]:

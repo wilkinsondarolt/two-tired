@@ -18,7 +18,7 @@ const BOTTLES := 2
 ## One dish per cat, one bit each.
 const FULL_BOWL := 3
 const FOOD_SHAPE := Vector3(1, 0.4, 1)
-const REST_RATE := {"bed": 13.0, "sofa": 8.0, "rocker": 5.0, "tub": 8.0, "toilet": 10.0}
+const REST_RATE := {"bed": 13.0, "sofa": 8.0, "rocker": 5.0, "tub": 8.0, "toilet": 10.0, "dining": 5.0}
 ## The bathroom: you get up once you're done, and no noise gets in there.
 const VISIT := {"tub": 6.0, "toilet": 2.5}
 ## Until the toilet can be used again.
@@ -60,6 +60,9 @@ func setup(p_game: Game, p_kind: String, cells: Array[Vector2i]) -> void:
 	# to face the room.
 	if kind == "bed":
 		_front = Vector2i.UP
+	elif kind == "dining":
+		# Facing us across the table, whatever stands in front of it.
+		_front = Vector2i.DOWN
 	elif kind != "tub":
 		_front = House.front(cells[0])
 	rotation.y = atan2(_front.x, _front.y)
@@ -213,7 +216,7 @@ func offer(p: Parent) -> Offer:
 			if p.held != Items.NONE:
 				return Offer.no("Hands full")
 			return Offer.yes("Work", _finish_work.bind(p), DESK_TIME - timer)
-		"rocker", "bed", "sofa":
+		"rocker", "bed", "sofa", "dining":
 			return _seat(p)
 		"toilet", "tub":
 			if p.held == Items.BABY:
@@ -337,11 +340,13 @@ func _seat(p: Parent) -> Offer:
 		if kind == "rocker":
 			return Offer.yes("Rock the baby", p.rest_at.bind(self))
 		return Offer.no("Not with the baby!")
-	if p.held == Items.MEAL and kind == "sofa":
+	if p.held == Items.MEAL and kind == "dining":
 		return Offer.yes("Eat", p.rest_at.bind(self))
+	if p.held == Items.MEAL:
+		return Offer.no("Eat at the table")
 	if p.held != Items.NONE:
 		return Offer.no("Hands full")
-	var label: String = {"bed": "Take a nap", "sofa": "Sit down", "rocker": "Sit down"}[kind]
+	var label: String = {"bed": "Take a nap", "sofa": "Sit down", "rocker": "Sit down", "dining": "Sit down"}[kind]
 	return Offer.yes(label, p.rest_at.bind(self))
 
 

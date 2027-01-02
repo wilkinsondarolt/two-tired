@@ -176,7 +176,7 @@ const PT := {
 	"Both litter boxes > Bin": "As duas caixas > Lixo",
 	"Cook a meal": "Fazer a comida",
 	"Midnight snack": "Lanche da madrugada",
-	"Fridge > Stove > Eat on the sofa": "Geladeira > Fogão > Comer no sofá",
+	"Fridge > Stove > Eat at the table": "Geladeira > Fogão > Comer à mesa",
 	"Tummy time": "Hora de bruços",
 	"Baby to the play mat > Play": "Bebê no tapetinho > Brincar",
 	"Get the package": "Receber o pacote",
@@ -256,6 +256,7 @@ const PT := {
 	"Still cooking": "Ainda cozinhando",
 	"Take the meal": "Pegar a comida",
 	"Eat": "Comer",
+	"Eat at the table": "Coma à mesa",
 	"Work": "Trabalhar",
 	"Play with the baby": "Brincar com o bebê",
 	# What just happened

@@ -511,7 +511,7 @@ func _baby_sleeps() -> void:
 
 func _facing_the_room() -> void:
 	var stuck: Array = main.game.stations.filter(func(s: Station) -> bool:
-		return not s.kind in ["tub", "toys"] and not House.is_floor(s.front_cell()))
+		return not s.kind in ["tub", "toys", "dining"] and not House.is_floor(s.front_cell()))
 	_check("no furniture faces a wall", stuck.is_empty())
 	_check("and the wardrobe shows its doors", main.game.station("wardrobe").edge() != Vector2i.UP)
 
@@ -713,9 +713,13 @@ func _cooking() -> void:
 	_check("the meal comes off", sam.held == Items.MEAL and game.chores.step("cook") == 2)
 	_check("but nobody takes it to bed", not game.station("bed").offer(sam).ok)
 	sam.stress = 60.0
-	await _use(sam, game.station("sofa"))
+	_check("nor to the sofa", game.station("sofa").offer(sam).text == "Eat at the table")
+	var seats := game.stations.filter(func(s: Station) -> bool: return s.kind == "dining")
+	_check("there is a table for two", seats.size() == 2)
+	game.parents[1].rest_at(seats[1])
+	await _use(sam, seats[0])
 	await _wait(1.0)
-	_check("it is eaten on the sofa", sam.care == "eat" and sam.care_progress() > 0.1 and not sam.asleep())
+	_check("it is eaten at the table", sam.care == "eat" and sam.care_progress() > 0.1 and not sam.asleep())
 	await _shoot("day_eating")
 	await _wait(Parent.EAT_TIME)
 	_check("which calms down", sam.held == Items.NONE and sam.stress < 40.0 and not game.chores.active("cook") and sam.state == Parent.State.RESTING)
@@ -726,7 +730,7 @@ func _cooking() -> void:
 	await _wait(0.3)
 	_check("a forgotten meal burns", stove.item == Items.BURNT_MEAL and game.chores.step("cook") == 0)
 	sam.hold(Items.BURNT_MEAL)
-	_check("and goes in the bin", game.station("bin").offer(sam).ok and not game.station("sofa").offer(sam).ok)
+	_check("and goes in the bin", game.station("bin").offer(sam).ok and not game.station("dining").offer(sam).ok)
 
 
 func _desk() -> void:

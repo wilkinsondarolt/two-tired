@@ -209,11 +209,11 @@ func _with(game: Game, kind: String, item: int) -> Station:
 	return null
 
 
-func _free_sofa(game: Game) -> Station:
+func _free_chair(game: Game) -> Station:
 	for s in game.stations:
-		if s.kind == "sofa" and not s.user:
+		if s.kind == "dining" and not s.user:
 			return s
-	return game.station("sofa")
+	return game.station("dining")
 
 
 func _dirty_box(game: Game) -> Station:
@@ -248,7 +248,7 @@ func _goal(game: Game, p: Parent) -> Node3D:
 		Items.GROCERIES:
 			return game.station("stove") if game.station("stove").item == Items.NONE else game.station("fridge")
 		Items.MEAL:
-			return _free_sofa(game)
+			return _free_chair(game)
 		Items.BOTTLE:
 			return game.station("formula") if chores.active("feed") else game.station("rack")
 		Items.COLD_BOTTLE:

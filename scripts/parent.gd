@@ -14,6 +14,7 @@ const FRAZZLED := 70.0
 const HUG_RELIEF := 12.0
 const ROCK_TIME := 5.0
 const EAT_TIME := 4.0
+const EAT_RELIEF := 9.0
 const NURSE_TIME := 10.0
 const NURSE_RELIEF := 2.0
 ## Fresh from the bathroom, stress climbs at this rate for a while.
@@ -452,7 +453,7 @@ func _get_up() -> void:
 func _feel(delta: float) -> void:
 	var rate := game.stress_rate(self)
 	if state == State.RESTING:
-		var relief: float = NURSE_RELIEF if care == "feed" else Station.REST_RATE[seat.kind]
+		var relief: float = NURSE_RELIEF if care == "feed" else EAT_RELIEF if care == "eat" else Station.REST_RATE[seat.kind]
 		rate = -relief * (0.5 if game.noisy() and held != Items.BABY and not Station.VISIT.has(seat.kind) else 1.0)
 	stress = clampf(stress + rate * delta, 0.0, 100.0)
 	if stress >= 100.0:
@@ -542,7 +543,7 @@ func _animate(delta: float) -> void:
 	_model.rotation.x = lerp_angle(_model.rotation.x, lean, minf(1.0, delta * 12.0))
 	var forward := 0.0
 	if state == State.RESTING:
-		forward = {"bed": 0.85, "tub": -0.4}.get(seat.kind, 0.12)
+		forward = {"bed": 0.85, "tub": -0.4, "dining": -0.16}.get(seat.kind, 0.12)
 	_model.position = _facing * forward + Vector3(0, lift, 0)
 	var shut := asleep() or state == State.BURNED_OUT
 	for eye in _eyes:

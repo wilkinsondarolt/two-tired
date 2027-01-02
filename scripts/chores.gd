@@ -16,7 +16,7 @@ const TYPES := {
 	"laundry": {"title": "Do the laundry", "steps": "Basket > Washer > Dryer > Wardrobe", "icon": Items.CLEAN_LAUNDRY, "time": 75.0, "points": 35, "baby": false},
 	"cats": {"title": "Feed the cats", "steps": "Cat food > Bowl", "icon": Items.CAT_FOOD, "time": 40.0, "points": 10, "baby": false},
 	"litter": {"title": "Scoop the litter", "steps": "Both litter boxes > Bin", "icon": Items.LITTER, "time": 50.0, "points": 20, "baby": false},
-	"cook": {"title": "Cook a meal", "steps": "Fridge > Stove > Eat on the sofa", "icon": Items.MEAL, "time": 65.0, "points": 30, "baby": false},
+	"cook": {"title": "Cook a meal", "steps": "Fridge > Stove > Eat at the table", "icon": Items.MEAL, "time": 65.0, "points": 30, "baby": false},
 	"tummy": {"title": "Tummy time", "steps": "Baby to the play mat > Play", "icon": Items.PLAY, "time": 45.0, "points": 20, "baby": true},
 	"parcel": {"title": "Get the package", "steps": "Front door > Counter > Diapers", "icon": Items.PARCEL, "time": 55.0, "points": 25, "baby": false},
 	"work": {"title": "Get some work done", "steps": "Computer in the living room", "icon": Items.LAPTOP, "time": 70.0, "points": 35, "baby": false},

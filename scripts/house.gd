@@ -6,6 +6,7 @@ class_name House
 ##   R  bottle rack   F  formula          H  bottle warmer   S  sink
 ##   A  cat food      o  cat bowl         K  counter         b  bin
 ##   U  laundry basket   W  washer        X  dryer            N  wardrobe (two cells)
+##   M  dining table (one seat per cell)
 ##   L  litter box      E  stove           J  desk with a computer   G  play mat
 ##   Z  bed (one long station per side)   Y  sofa (one seat per cell)
 ##   t  toilet           s  washbasin     w  bathtub (one long station)
@@ -17,7 +18,7 @@ const MAP: Array[String] = [
 	"###################",
 	"#w.t#C.DTb#RFHSIA.#",
 	"#w..#.....#.......#",
-	"#..s#O....#..KEK..#",
+	"#..s#O....#.KEK.MM#",
 	"#...#BG...#......b#",
 	"##.####..##..#..###",
 	"#...NN#..PJ..#..WX#",
@@ -34,7 +35,7 @@ const KINDS := {
 	"U": "hamper", "W": "washer", "X": "dryer", "N": "wardrobe", "L": "litter",
 	"Z": "bed", "Y": "sofa", "P": "plant", "B": "toys", "I": "fridge",
 	"t": "toilet", "s": "basin", "w": "tub", "V": "tv", "n": "nightstand", "q": "laundry_sink",
-	"E": "stove", "J": "desk", "G": "mat",
+	"E": "stove", "M": "dining", "J": "desk", "G": "mat",
 }
 
 ## Floor colour per room: first matching rectangle wins.
