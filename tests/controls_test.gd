@@ -761,6 +761,9 @@ func _looks() -> void:
 	_check("stripes and patches are painted on, not stuck on", _pieces("Stripes") == bare and _pieces("Patches") == bare)
 	await _wait(0.2)
 	await _shoot("looks_tabby")
+	_check("nor the tuxedo", _pieces("Tuxedo") == bare)
+	var mine := {"fur": 8, "pattern": 7, "marks": 6, "eyes": 5, "collar": 0}
+	_check("a cat can be a sialata", Looks.PATTERNS[7] == "Sialata" and Looks.cleaned(mine, true) == mine)
 	await _press(KEY_ESCAPE)
 	_check("Esc goes back to the family", main._look == null and main._family.look_buttons[3].has_focus())
 	await _shoot("looks_changed")

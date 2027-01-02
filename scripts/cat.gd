@@ -5,9 +5,11 @@ extends Node3D
 
 enum Mood { ROAM, SNEAK, JUMP_UP, PAW, JUMP_DOWN, ERRAND, EAT, DIG, NAP }
 ## The parts a coat is painted on, in the order coat.gdshader counts them.
-enum CoatPart { BODY, HEAD, TAIL, LEG }
+enum CoatPart { BODY, HEAD, TAIL, BACK_LEG, FRONT_LEG, MUZZLE }
 
 const COAT := preload("res://scripts/coat.gdshader")
+## The white of a sialata, whose markings color goes to its dark points.
+const WHITE := Color("f6f0e8")
 const WALK := 1.5
 const RUN := 4.5
 const SNEAK_SPEED := 2.6
@@ -66,20 +68,22 @@ func build_model(look: Dictionary) -> void:
 	var fur: Color = Looks.FURS[look.fur]
 	var marks: Color = Looks.MARKINGS[look.marks]
 	var pattern: String = Looks.PATTERNS[look.pattern]
-	var belly := marks if pattern == "Light belly" else fur
+	var sialata := pattern == "Sialata"
+	var belly := marks if pattern in ["Light belly", "Tuxedo"] else (WHITE if sialata else fur)
 	var paws := marks if pattern in ["Light belly", "Points"] else fur
-	var points := marks if pattern == "Points" else fur
+	var points := marks if pattern in ["Points", "Sialata"] else fur
 	var tabby := pattern == "Tabby"
+	var tuxedo := pattern == "Tuxedo"
 	var muzzle := paws if paws != fur else fur.lightened(0.3)
 	if tabby:
 		belly = fur.lerp(Color("e8c590"), 0.3)
 		muzzle = fur.lerp(Color("f0d2a4"), 0.6)
+	if tuxedo:
+		muzzle = marks
+	elif sialata:
+		muzzle = WHITE
 	var iris: Color = Looks.EYES[look.eyes]
 	var has_iris: bool = look.eyes > 0
-	# Dark eyes would vanish in black fur.
-	if not has_iris and fur.get_luminance() < 0.05:
-		iris = Color("f7cf5e")
-		has_iris = true
 	_model = Node3D.new()
 	add_child(_model)
 	var body := Props.pill(_model, 0.15, 0.56, Vector3(0, 0.27, 0), fur)
@@ -89,8 +93,8 @@ func build_model(look: Dictionary) -> void:
 	_model.add_child(_head)
 	var face := Props.ball(_head, 0.17, Vector3(0, 0.42, 0.31), fur)
 	# Lighter than the fur when nothing else marks it, so the face still reads.
-	Props.ball(_head, 0.08, Vector3(0, 0.37, 0.44), muzzle, Vector3(1, 0.7, 0.7))
-	Props.ball(_head, 0.022, Vector3(0, 0.4, 0.495), Color("a4594a") if tabby else Color("f2758a"))
+	var snout := Props.ball(_head, 0.08, Vector3(0, 0.37, 0.44), muzzle, Vector3(1, 0.7, 0.7))
+	Props.ball(_head, 0.022, Vector3(0, 0.4, 0.495), Color("a4594a") if tabby else (points.darkened(0.3) if tuxedo or sialata else Color("f2758a")))
 	for x: float in [-0.09, 0.09]:
 		var ear := marks if pattern == "Patches" and x > 0.0 else points
 		Props.tube(_head, 0.065, 0.14, Vector3(x * 1.1, 0.59, 0.3), ear, 0.005)
@@ -104,16 +108,21 @@ func build_model(look: Dictionary) -> void:
 	_model.add_child(_tail)
 	var tail := Props.pill(_tail, 0.045, 0.45, Vector3(0, 0.18, -0.05), points)
 	tail.rotation.x = -0.3
-	if pattern in ["Stripes", "Patches", "Tabby"]:
+	if pattern in ["Stripes", "Patches", "Tabby", "Tuxedo", "Sialata"]:
 		_paint(body, CoatPart.BODY, look.pattern, fur, marks, muzzle)
 		_paint(face, CoatPart.HEAD, look.pattern, fur, marks, muzzle)
-		if pattern != "Patches":
+		if pattern in ["Stripes", "Tabby", "Sialata"]:
 			_paint(tail, CoatPart.TAIL, look.pattern, fur, marks, muzzle)
-	if tabby:
+	if tabby or tuxedo or sialata:
 		for leg in _legs:
-			_paint(leg, CoatPart.LEG, look.pattern, fur, marks, muzzle)
+			_paint(leg, CoatPart.FRONT_LEG if leg.position.z > 0.0 else CoatPart.BACK_LEG, look.pattern, fur, marks, muzzle)
+	if sialata:
+		_paint(snout, CoatPart.MUZZLE, look.pattern, fur, marks, muzzle)
+		# The left front leg is all white.
+		_legs[3].material_override = Props.mat(WHITE)
+	if tabby or sialata:
 		for x: float in [-0.099, 0.099]:
-			Props.tube(_head, 0.036, 0.09, Vector3(x, 0.58, 0.332), fur.lerp(Color("d9a596"), 0.6), 0.004)
+			Props.tube(_head, 0.036, 0.09, Vector3(x, 0.58, 0.332), points.lerp(Color("d9a596"), 0.6 if tabby else 0.4), 0.004)
 	var collar: Color = Looks.COLLARS[look.collar]
 	if collar.a > 0.0:
 		Props.tube(_model, 0.15, 0.045, Vector3(0, 0.345, 0.2), collar).rotation.x = 0.95

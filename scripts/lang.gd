@@ -73,6 +73,8 @@ const PT := {
 	"Patches": "Malhas",
 	"Points": "Siamês",
 	"Tabby": "Rajado",
+	"Tuxedo": "Frajola",
+	"Sialata": "Sialata",
 	"Eyes": "Olhos",
 	"None": "Sem",
 	# How to play
